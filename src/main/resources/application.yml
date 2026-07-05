@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: volunteer-dispatch
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/volunteer_dispatch
+    username: postgres
+    password: "harsha$18"
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
