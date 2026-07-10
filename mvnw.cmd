@@ -6,11 +6,14 @@
 SET "MAVEN_PROJECTBASEDIR=%~dp0"
 :endDetectBaseDir
 
-SET "WRAPPER_JAR=%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.jar"
-
-IF NOT EXIST "%WRAPPER_JAR%" (
-  echo Could not find %WRAPPER_JAR%
+IF NOT EXIST "%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.jar" (
+  echo Could not find "%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.jar"
   exit /B 1
 )
 
-@java -Dfile.encoding=UTF-8 -Dmaven.multiModuleProjectDirectory=%MAVEN_PROJECTBASEDIR% -classpath "%WRAPPER_JAR%" org.apache.maven.wrapper.MavenWrapperMain %*
+@REM Use pushd so Java sees paths without spaces in -classpath / -D properties.
+pushd "%MAVEN_PROJECTBASEDIR%" >nul
+@java -Dfile.encoding=UTF-8 "-Dmaven.multiModuleProjectDirectory=%CD%" -classpath ".mvn\wrapper\maven-wrapper.jar" org.apache.maven.wrapper.MavenWrapperMain %*
+set EXIT_CODE=%ERRORLEVEL%
+popd >nul
+exit /B %EXIT_CODE%

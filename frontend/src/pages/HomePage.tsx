@@ -43,7 +43,7 @@ export function HomePage() {
           </Link>
 
           <Link
-            to="/admin/hubs"
+            to="/admin/dashboard"
             className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 text-left transition hover:border-violet-700 hover:bg-slate-800/80"
           >
             <div className="mb-3 text-2xl">⚙️</div>
