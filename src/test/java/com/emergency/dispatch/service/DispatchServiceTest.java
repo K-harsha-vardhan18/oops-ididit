@@ -1,0 +1,187 @@
+package com.emergency.dispatch.service;
+
+import com.emergency.dispatch.entity.Assignment;
+import com.emergency.dispatch.entity.HelpRequest;
+import com.emergency.dispatch.entity.Hub;
+import com.emergency.dispatch.entity.Volunteer;
+import com.emergency.dispatch.entity.enums.AssignmentStatus;
+import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.Speciality;
+import com.emergency.dispatch.entity.enums.Urgency;
+import com.emergency.dispatch.entity.enums.VolunteerStatus;
+import com.emergency.dispatch.exception.BusinessException;
+import com.emergency.dispatch.exception.ResourceNotFoundException;
+import com.emergency.dispatch.repository.AssignmentRepository;
+import com.emergency.dispatch.repository.HelpRequestRepository;
+import com.emergency.dispatch.repository.HubRepository;
+import com.emergency.dispatch.repository.VolunteerRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static com.emergency.dispatch.config.DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class DispatchServiceTest {
+
+    @Mock
+    private HubRepository hubRepository;
+
+    @Mock
+    private AssignmentRepository assignmentRepository;
+
+    @Mock
+    private VolunteerRepository volunteerRepository;
+
+    @Mock
+    private HelpRequestRepository helpRequestRepository;
+
+    @InjectMocks
+    private DispatchService dispatchService;
+
+    @Test
+    void findNearestHub_returnsClosestHub() {
+        Hub near = hub(1L, "Near", 12.97, 77.59);
+        Hub far = hub(2L, "Far", 13.08, 80.27);
+        when(hubRepository.findAll()).thenReturn(List.of(far, near));
+
+        Hub result = dispatchService.findNearestHub(12.9716, 77.5946);
+
+        assertEquals(1L, result.getId());
+    }
+
+    @Test
+    void rankHubsByDistance_sortsByDistance() {
+        Hub near = hub(1L, "Near", 12.97, 77.59);
+        Hub far = hub(2L, "Far", 13.08, 80.27);
+        when(hubRepository.findAll()).thenReturn(List.of(far, near));
+
+        List<Hub> ranked = dispatchService.rankHubsByDistance(12.9716, 77.5946);
+
+        assertEquals(List.of(1L, 2L), ranked.stream().map(Hub::getId).toList());
+    }
+
+    @Test
+    void findNearestHub_whenNoHubs_throwsBusinessException() {
+        when(hubRepository.findAll()).thenReturn(List.of());
+
+        assertThrows(BusinessException.class,
+                () -> dispatchService.findNearestHub(12.9716, 77.5946));
+    }
+
+    @Test
+    void offerToNextVolunteer_createsAssignmentForEligibleVolunteer() {
+        Hub hub = hub(1L, "Central", 12.97, 77.59);
+        Volunteer volunteer = volunteer(10L, hub, Speciality.MEDICAL);
+        HelpRequest request = request(5L, hub, RequestStatus.CREATED);
+
+        when(helpRequestRepository.findById(5L)).thenReturn(Optional.of(request));
+        when(assignmentRepository.existsByRequestIdAndStatusIn(5L, ACTIVE_ASSIGNMENT_STATUSES))
+                .thenReturn(false);
+        when(assignmentRepository.findByRequestId(5L)).thenReturn(List.of());
+        when(hubRepository.findAll()).thenReturn(List.of(hub));
+        when(volunteerRepository.findEligibleForDispatch(1L, VolunteerStatus.AVAILABLE, Speciality.MEDICAL))
+                .thenReturn(List.of(volunteer));
+        when(assignmentRepository.existsByVolunteerIdAndStatusIn(10L, ACTIVE_ASSIGNMENT_STATUSES))
+                .thenReturn(false);
+        when(assignmentRepository.save(any(Assignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        dispatchService.offerToNextVolunteer(5L);
+
+        ArgumentCaptor<Assignment> captor = ArgumentCaptor.forClass(Assignment.class);
+        verify(assignmentRepository).save(captor.capture());
+        assertEquals(AssignmentStatus.ASSIGNED, captor.getValue().getStatus());
+        assertEquals(volunteer, captor.getValue().getVolunteer());
+        verify(helpRequestRepository, never()).save(request);
+    }
+
+    @Test
+    void offerToNextVolunteer_marksUnassignedWhenNoVolunteers() {
+        Hub hub = hub(1L, "Central", 12.97, 77.59);
+        HelpRequest request = request(5L, hub, RequestStatus.CREATED);
+
+        when(helpRequestRepository.findById(5L)).thenReturn(Optional.of(request));
+        when(assignmentRepository.existsByRequestIdAndStatusIn(5L, ACTIVE_ASSIGNMENT_STATUSES))
+                .thenReturn(false);
+        when(assignmentRepository.findByRequestId(5L)).thenReturn(List.of());
+        when(hubRepository.findAll()).thenReturn(List.of(hub));
+        when(volunteerRepository.findEligibleForDispatch(1L, VolunteerStatus.AVAILABLE, Speciality.MEDICAL))
+                .thenReturn(List.of());
+        when(helpRequestRepository.save(request)).thenReturn(request);
+
+        dispatchService.offerToNextVolunteer(5L);
+
+        assertEquals(RequestStatus.UNASSIGNED, request.getStatus());
+        verify(helpRequestRepository).save(request);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    void offerToNextVolunteer_skipsWhenActiveAssignmentExists() {
+        Hub hub = hub(1L, "Central", 12.97, 77.59);
+        HelpRequest request = request(5L, hub, RequestStatus.CREATED);
+
+        when(helpRequestRepository.findById(5L)).thenReturn(Optional.of(request));
+        when(assignmentRepository.existsByRequestIdAndStatusIn(5L, ACTIVE_ASSIGNMENT_STATUSES))
+                .thenReturn(true);
+
+        dispatchService.offerToNextVolunteer(5L);
+
+        verify(assignmentRepository, never()).save(any());
+        verify(helpRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void offerToNextVolunteer_whenRequestMissing_throwsNotFound() {
+        when(helpRequestRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> dispatchService.offerToNextVolunteer(99L));
+    }
+
+    private static Hub hub(Long id, String name, double lat, double lon) {
+        return Hub.builder()
+                .id(id)
+                .name(name)
+                .latitude(lat)
+                .longitude(lon)
+                .build();
+    }
+
+    private static Volunteer volunteer(Long id, Hub hub, Speciality speciality) {
+        return Volunteer.builder()
+                .id(id)
+                .name("Volunteer " + id)
+                .phoneNumber("9876543210")
+                .status(VolunteerStatus.AVAILABLE)
+                .specialities(Set.of(speciality))
+                .hub(hub)
+                .build();
+    }
+
+    private static HelpRequest request(Long id, Hub hub, RequestStatus status) {
+        return HelpRequest.builder()
+                .id(id)
+                .requestType(Speciality.MEDICAL)
+                .urgency(Urgency.HIGH)
+                .latitude(12.9716)
+                .longitude(77.5946)
+                .hub(hub)
+                .status(status)
+                .build();
+    }
+}

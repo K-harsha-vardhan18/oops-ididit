@@ -5,7 +5,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/volunteer_dispatch
     username: postgres
-    password: "harsha$18"
+    password: "<your-password>"
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -19,6 +19,13 @@ spring:
 
 server:
   port: 8080
+
+superset:
+  url: http://localhost:8088
+  username: admin
+  password: admin
+  # Embed UUID from Superset → Dashboard → Embed dashboard (not the dashboard permalink id)
+  dashboard-id: ed7790c6-9f76-4b36-9449-978c42aea94f
 
 logging:
   level:

@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom'
 interface LayoutProps {
   children: React.ReactNode
   title?: string
+  wide?: boolean
 }
 
-export function Layout({ children, title }: LayoutProps) {
+export function Layout({ children, title, wide = false }: LayoutProps) {
+  const containerClass = wide ? 'max-w-[1600px]' : 'max-w-5xl'
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+        <div className={`mx-auto flex ${containerClass} items-center justify-between px-4 py-4`}>
           <Link to="/" className="text-lg font-semibold tracking-tight">
             Emergency Dispatch
           </Link>
@@ -20,13 +23,13 @@ export function Layout({ children, title }: LayoutProps) {
             <Link to="/volunteer" className="hover:text-white">
               Volunteer
             </Link>
-            <Link to="/admin/hubs" className="hover:text-white">
+            <Link to="/admin/dashboard" className="hover:text-white">
               Admin
             </Link>
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className={`mx-auto ${containerClass} px-4 py-8`}>
         {title && (
           <h1 className="mb-6 text-2xl font-bold tracking-tight">{title}</h1>
         )}

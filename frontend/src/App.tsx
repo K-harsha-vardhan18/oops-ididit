@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { HomePage } from './pages/HomePage'
 import { AdminLayout } from './pages/admin/AdminLayout'
+import { DashboardPage } from './pages/admin/DashboardPage'
 import { HubsPage } from './pages/admin/HubsPage'
 import { VolunteersPage } from './pages/admin/VolunteersPage'
 import { RequestPage } from './pages/user/RequestPage'
@@ -26,7 +27,8 @@ export default function App() {
         />
 
         <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Navigate to="/admin/hubs" replace />} />
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
           <Route path="hubs" element={<HubsPage />} />
           <Route path="volunteers" element={<VolunteersPage />} />
         </Route>
