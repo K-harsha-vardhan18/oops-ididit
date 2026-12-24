@@ -67,6 +67,9 @@ function Destination({ t, view }: { t: Translate; view: AmbulanceView }) {
   if (meetingPoint) {
     places.push({ location: meetingPoint.location, label: t('ambulance.meetingPoint') })
   }
+  if (!view.incidentLocation && !meetingPoint) {
+    return <p className="text-xl font-bold">{t('ambulance.waitingForLocation')}</p>
+  }
   return (
     <section>
       <h2 className="min-h-14 text-xl font-bold">

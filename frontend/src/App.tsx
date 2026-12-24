@@ -10,11 +10,6 @@ import { SmsOutboxPage } from './pages/dispatcher/SmsOutboxPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { HubsPage } from './pages/admin/HubsPage'
 import { VolunteersPage } from './pages/admin/VolunteersPage'
-import { RequestPage } from './pages/user/RequestPage'
-import { RequestStatusPage } from './pages/user/RequestStatusPage'
-import { VolunteerSelectPage } from './pages/volunteer/VolunteerSelectPage'
-import { OffersPage } from './pages/volunteer/OffersPage'
-import { ActiveAssignmentPage } from './pages/volunteer/ActiveAssignmentPage'
 
 export default function App() {
   return (
@@ -31,16 +26,8 @@ export default function App() {
         <Route path="/dispatcher/incidents/:id" element={<IncidentPage />} />
         <Route path="/dispatcher/sms" element={<SmsOutboxPage />} />
 
-        {/* Pages from before the hackathon. Replaced in step S2. */}
-        <Route path="/user/request" element={<RequestPage />} />
-        <Route path="/user/status/:id" element={<RequestStatusPage />} />
-
-        <Route path="/volunteer" element={<VolunteerSelectPage />} />
-        <Route path="/volunteer/offers" element={<OffersPage />} />
-        <Route
-          path="/volunteer/active/:id"
-          element={<ActiveAssignmentPage />}
-        />
+        {/* The old report page. Other old addresses go to the home page. */}
+        <Route path="/user/request" element={<Navigate to="/accident" replace />} />
 
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/volunteers" replace />} />

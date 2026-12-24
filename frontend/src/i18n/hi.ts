@@ -53,6 +53,7 @@ export const hi: Record<MessageKey, string> = {
   'location.confirm': 'यही जगह चुनें',
   'location.failed': 'आपकी लोकेशन नहीं मिली। नक्शे पर जगह दिखाएँ।',
   'location.saved': 'लोकेशन भेज दी',
+  'location.change': 'जगह बदलें',
   'reporter.volunteer.waitingForLocation': 'लोकेशन भेजें, ताकि हम वॉलंटियर ढूँढ सकें।',
   'reporter.volunteer.searching': 'पास में वॉलंटियर ढूँढ रहे हैं…',
   'reporter.volunteer.noneFound':
@@ -91,11 +92,13 @@ export const hi: Record<MessageKey, string> = {
   'volunteer.goToCrash': 'हादसे की जगह पर जाएँ',
   'volunteer.arrived': 'मैं मौके पर हूँ',
   'volunteer.checkAnswers': 'चारों जवाब जाँचें',
+  'volunteer.saidBefore': 'जिस जवाब पर निशान है, वह पहले दिया गया था। सही हो तो उसी पर दबाएँ, नहीं तो बदलें।',
   'volunteer.worse': 'घायल की हालत बिगड़ गई है',
   'volunteer.worseSent': 'कंट्रोल रूम को बता दिया गया है।',
   'volunteer.cancel': 'मुझसे आगे नहीं हो पाएगा',
   'volunteer.cancelConfirm': 'क्या आप इस हादसे में मदद करना बंद करना चाहते हैं?',
   'volunteer.complete': 'घायल को सौंप दिया',
+  'volunteer.completeConfirm': 'क्या घायल को सौंप दिया गया है?',
 
   // Notices. messageKey from the server is one of these.
   'notice.stay': 'उन्हें अपनी जगह से न हिलाएँ। निर्देश का इंतज़ार करें।',
@@ -115,6 +118,7 @@ export const hi: Record<MessageKey, string> = {
   'ambulance.title': 'एम्बुलेंस',
   'ambulance.meetingPoint': 'मिलने की जगह',
   'ambulance.accident': 'हादसा',
+  'ambulance.waitingForLocation': 'हादसे की जगह अभी पता नहीं है।',
   'ambulance.mock': 'नकली (डेमो): एम्बुलेंस की जगह बनावटी है।',
 
   // Poor network (step Q2)

@@ -50,6 +50,7 @@ export const en = {
   'location.confirm': 'Use this place',
   'location.failed': 'Could not get your location. Mark the place on the map.',
   'location.saved': 'Location sent',
+  'location.change': 'Change place',
   'reporter.volunteer.waitingForLocation': 'Share the location so we can look for a volunteer.',
   'reporter.volunteer.searching': 'Looking for a volunteer nearby…',
   'reporter.volunteer.noneFound': 'No volunteer yet. Stay here and call 108 or 112.',
@@ -84,11 +85,13 @@ export const en = {
   'volunteer.goToCrash': 'Go to the accident',
   'volunteer.arrived': 'I have arrived',
   'volunteer.checkAnswers': 'Check the four answers',
+  'volunteer.saidBefore': 'The marked answer was given before. Tap to confirm or change.',
   'volunteer.worse': 'Victim is worse',
   'volunteer.worseSent': 'The dispatcher has been told.',
   'volunteer.cancel': 'I cannot continue',
   'volunteer.cancelConfirm': 'Stop helping with this accident?',
   'volunteer.complete': 'Victim handed over',
+  'volunteer.completeConfirm': 'Has the victim been handed over?',
 
   // Notices. messageKey from the server is one of these.
   'notice.stay': 'Do not move them. Wait for instructions.',
@@ -107,6 +110,7 @@ export const en = {
   'ambulance.title': 'Ambulance',
   'ambulance.meetingPoint': 'Meeting point',
   'ambulance.accident': 'Accident',
+  'ambulance.waitingForLocation': 'The place of the accident is not known yet.',
   'ambulance.mock': 'Mock: the ambulance position is made up.',
 
   // Poor network (step Q2)

@@ -7,6 +7,7 @@ import com.emergency.dispatch.entity.Assignment;
 import com.emergency.dispatch.entity.HelpRequest;
 import com.emergency.dispatch.entity.IncidentAnswer;
 import com.emergency.dispatch.entity.Volunteer;
+import com.emergency.dispatch.entity.enums.AnswerSource;
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
 import com.emergency.dispatch.entity.enums.QuestionKey;
 import com.emergency.dispatch.entity.enums.Tier;
@@ -84,14 +85,21 @@ public class MeetCheckService {
             }
         }
         IncidentAnswer trapped = AnswerService.current(answerService.all(incident.getId())).get(QuestionKey.TRAPPED);
-        if (trapped == null) {
-            blockers.add(MeetBlocker.TRAPPED_NOT_ANSWERED);
-        } else if (AnswerService.isWorse(trapped)) {
+        if (trapped != null && AnswerService.isWorse(trapped)) {
             blockers.add(MeetBlocker.TRAPPED);
+        } else if (trapped == null || isFromBeforeArrival(trapped, offer)) {
+            blockers.add(MeetBlocker.TRAPPED_NOT_ANSWERED);
         }
         if (comparison == null || comparison.meet() == null || comparison.meet().meetingPoint() == null) {
             blockers.add(MeetBlocker.NO_MEETING_POINT);
         }
         return blockers;
+    }
+
+    /** An earlier volunteer's "No", or one given before the place changed, cannot allow Meet. */
+    private static boolean isFromBeforeArrival(IncidentAnswer answer, Assignment offer) {
+        return answer.getSource() == AnswerSource.VOLUNTEER
+                && offer != null && offer.getArrivedAt() != null
+                && answer.getReceivedAt().isBefore(offer.getArrivedAt());
     }
 }

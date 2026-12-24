@@ -148,7 +148,7 @@ export function ReporterPage() {
             >
               <PinIcon />
               <span>
-                {t('location.title')}
+                {t(view.location ? 'location.change' : 'location.title')}
                 {view.location && (
                   <span className="block text-base font-semibold">{t('location.saved')}</span>
                 )}

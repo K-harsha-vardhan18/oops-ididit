@@ -138,6 +138,9 @@ public class DispatchService {
         incident.setLongitude(crash.longitude());
         assignNearest(incident, crash);
         if (previous.isPresent()) {
+            // Meet needs a volunteer who is at the right place, so they must arrive again.
+            assignmentRepository.findByRequestIdAndStatusIn(incidentId, ACCEPTED)
+                    .forEach(offer -> offer.setArrivedAt(null));
             noticeService.publishStay(incident, NoticeKind.INCIDENT_CHANGED, "notice.locationChanged");
         }
         events.publishEvent(new SearchNeeded(incidentId));

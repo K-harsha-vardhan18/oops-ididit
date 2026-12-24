@@ -70,9 +70,9 @@ Tokens are 22 characters holding 128 random bits (`Tokens.newToken()`).
 | `INCIDENT_CLOSED` | The incident is completed or cancelled |
 | `NO_VOLUNTEER` | No accepted offer |
 | `NOT_TRANSPORTER` | The accepted volunteer is not a transporter |
-| `VOLUNTEER_NOT_ARRIVED` | The volunteer has not tapped "I have arrived" |
+| `VOLUNTEER_NOT_ARRIVED` | The volunteer has not tapped "I have arrived", or the location changed since |
 | `TRAPPED` | The trapped answer that counts is worse |
-| `TRAPPED_NOT_ANSWERED` | Nobody has answered the trapped question |
+| `TRAPPED_NOT_ANSWERED` | Nobody has answered the trapped question, or the answer that counts came from a volunteer before the current one arrived |
 | `NO_MEETING_POINT` | The calculation found no meeting point |
 
 If Meet is not *suggested* but not *blocked*, the dispatcher may still send it. The console must show that it is not suggested, and why.

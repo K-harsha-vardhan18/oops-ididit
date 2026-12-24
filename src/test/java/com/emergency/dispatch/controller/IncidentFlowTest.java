@@ -376,6 +376,14 @@ class IncidentFlowTest extends IncidentTestBase {
         assertTrue(notice.get("meetingPoint").isNull());
         // The other base is nearer to the new place.
         assertEquals("far", detail(incident.id()).at("/ambulanceBase/id").asText());
+        // The volunteer is not at the new place yet, and must check the victim again there.
+        assertEquals(List.of("VOLUNTEER_NOT_ARRIVED"), blockers(incident.id()));
+        clock.advance(Duration.ofSeconds(1));
+        ok(volunteerPost(token, "arrived", null));
+        assertEquals(List.of("TRAPPED_NOT_ANSWERED"), blockers(incident.id()));
+        assertRefused(409, "MEET_BLOCKED", dispatcherPost(incident.id(), "instructions", CONFIRMED_MEET));
+        ok(volunteerPost(token, "answers", answer("TRAPPED", "NO")));
+        assertEquals(List.of(), blockers(incident.id()));
 
         int notices = detail(incident.id()).get("notices").size();
         ok(call("PUT", "/api/reporter/" + incident.reporterToken() + "/location", place));

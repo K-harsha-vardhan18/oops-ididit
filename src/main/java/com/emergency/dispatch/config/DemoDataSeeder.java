@@ -18,7 +18,7 @@ import java.util.Set;
 
 /**
  * Adds MADE-UP demo data to an empty database. No real people: names are "Demo ..." and the phone
- * numbers start with zeros so they cannot reach anyone. Positions are near NH-55 around Rairakhol, Odisha.
+ * numbers start with zeros so they cannot reach anyone. Positions are road junctions on the map, along NH55 near Rairakhol, Odisha.
  */
 @Component
 @RequiredArgsConstructor
@@ -34,14 +34,16 @@ public class DemoDataSeeder implements ApplicationRunner {
         if (hubRepository.count() > 0) {
             return;
         }
-        Hub rairakhol = hub("Demo hub Rairakhol", 21.071, 84.341);
-        Hub angapada = hub("Demo hub Angapada", 20.932, 84.546);
+        Hub jujomura = hub("Demo hub Jujomura", 21.235, 84.129);
+        Hub handapa = hub("Demo hub Handapa", 20.951, 84.686);
 
-        volunteer("Demo Driver One", 1, rairakhol, 21.000, 84.440, Tier.TRANSPORTER, Language.EN, true);
-        volunteer("Demo Driver Two", 2, angapada, 20.940, 84.530, Tier.TRANSPORTER, Language.HI, true);
-        volunteer("Demo First Aider", 3, rairakhol, 21.060, 84.350, Tier.FIRST_AIDER, Language.EN, true);
-        volunteer("Demo Helper", 4, angapada, 20.962, 84.470, Tier.HELPER, Language.HI, true);
-        volunteer("Demo Unverified Driver", 5, rairakhol, 21.005, 84.435, Tier.TRANSPORTER, Language.EN, false);
+        // The first driver is close to the crash place used in docs/DEMO.md. The unverified one is even
+        // closer, to show that they are never asked.
+        volunteer("Demo Driver One", 1, jujomura, 21.16379, 84.10808, Tier.TRANSPORTER, Language.EN, true);
+        volunteer("Demo Driver Two", 2, handapa, 20.95635, 84.47185, Tier.TRANSPORTER, Language.HI, true);
+        volunteer("Demo First Aider", 3, jujomura, 21.23022, 84.12932, Tier.FIRST_AIDER, Language.EN, true);
+        volunteer("Demo Helper", 4, jujomura, 21.11239, 84.21285, Tier.HELPER, Language.HI, true);
+        volunteer("Demo Unverified Driver", 5, jujomura, 21.16663, 84.10676, Tier.TRANSPORTER, Language.EN, false);
     }
 
     private Hub hub(String name, double latitude, double longitude) {

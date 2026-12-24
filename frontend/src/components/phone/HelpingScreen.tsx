@@ -72,7 +72,7 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
         <ConfirmButton
           t={t}
           label="volunteer.complete"
-          question="volunteer.complete"
+          question="volunteer.completeConfirm"
           disabled={busy}
           onConfirm={() => onAction('complete')}
         />
@@ -132,6 +132,9 @@ function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view
         {!question && <CheckIcon />}
         {t(question ? 'volunteer.checkAnswers' : 'question.allSent')}
       </h2>
+      {question && !ownValue(question) && earlierValue(question) && (
+        <p className="text-lg">{t('volunteer.saidBefore')}</p>
+      )}
       {question && (
         <QuestionScreen
           t={t}
