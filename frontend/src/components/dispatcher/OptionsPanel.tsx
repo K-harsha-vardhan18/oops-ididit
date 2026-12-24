@@ -108,7 +108,7 @@ function OptionsTable({ comparison, shown, onShow }: OptionsTableProps) {
                 <Minutes value={option?.firstHelperMinutes} />
                 <Minutes value={option?.paramedicContactMinutes} />
                 <Minutes value={option?.hospitalMinutes} />
-                <td className="py-2 text-slate-300">{option?.hospital.name ?? 'No route'}</td>
+                <td className="py-2 text-slate-300">{option?.hospital.name ?? 'Not available'}</td>
               </tr>
             )
           })}

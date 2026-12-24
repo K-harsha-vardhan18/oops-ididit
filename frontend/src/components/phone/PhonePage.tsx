@@ -36,7 +36,7 @@ export function PhonePage({ t, language, onLanguage, callButton = true, children
           </div>
         </header>
       )}
-      <main className="mx-auto flex w-full max-w-lg grow flex-col gap-4 p-3">{children}</main>
+      <main className="mx-auto flex w-full max-w-lg grow flex-col gap-3 p-3">{children}</main>
       <footer className="mx-auto max-w-lg p-3 text-center text-sm text-slate-700">
         {t('app.name')} · {t('app.prototype')}
       </footer>

@@ -30,14 +30,17 @@ export function AmbulancePage() {
         />
       ) : (
         <>
-          <NoticePanel
-            t={t}
-            party="AMBULANCE"
-            notice={view.notice}
-            unreachable={link.unreachable}
-            acknowledging={action.isPending}
-            onAcknowledge={(id) => action.mutate(() => ambulanceApi.acknowledge(token, id))}
-          />
+          {/* A completed incident has no instruction any more. */}
+          {view.status !== 'COMPLETED' && (
+            <NoticePanel
+              t={t}
+              party="AMBULANCE"
+              notice={view.notice}
+              unreachable={link.unreachable}
+              acknowledging={action.isPending}
+              onAcknowledge={(id) => action.mutate(() => ambulanceApi.acknowledge(token, id))}
+            />
+          )}
           {action.isError && <ActionError>{t(errorText(action.error))}</ActionError>}
           {view.status === 'COMPLETED' ? (
             <p role="status" className="text-xl font-bold">

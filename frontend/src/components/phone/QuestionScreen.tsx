@@ -42,7 +42,7 @@ export function QuestionScreen({
           <p className="mt-1 text-lg leading-snug">{t(questionText(question, 'hint'))}</p>
         </div>
       </div>
-      <div className="mt-3 grid gap-3">
+      <div className="mt-2 grid gap-2">
         {VALUES.map((value) => {
           const AnswerIcon = ANSWER_ICONS[value]
           const marked = value === selected
@@ -54,7 +54,7 @@ export function QuestionScreen({
               onClick={() => {
                 if (!tappedTooSoon()) onAnswer(question, value)
               }}
-              className={`flex min-h-18 items-center gap-4 rounded-xl border-4 px-5 text-2xl font-bold active:bg-blue-800 active:text-white ${
+              className={`flex min-h-16 items-center gap-4 rounded-xl border-4 px-5 text-2xl font-bold active:bg-blue-800 active:text-white ${
                 marked ? 'border-blue-800 bg-blue-100' : 'border-slate-800 bg-white'
               }`}
             >

@@ -53,6 +53,12 @@ export function ReporterPage() {
   const [chosenStep, setChosenStep] = useState<Step | null>(null)
   const [locationSkipped, setLocationSkipped] = useState(false)
 
+  /** Shows a step, or the next open one, from the top of the page. */
+  function goTo(step: Step | null) {
+    setChosenStep(step)
+    window.scrollTo({ top: 0 })
+  }
+
   if (!view) {
     return (
       <PhonePage t={t} language={language} onLanguage={changeLanguage}>
@@ -75,14 +81,17 @@ export function ReporterPage() {
 
   return (
     <PhonePage t={t} language={language} onLanguage={changeLanguage}>
-      <NoticePanel
-        t={t}
-        party="REPORTER"
-        notice={view.notice}
-        unreachable={link.unreachable}
-        acknowledging={action.isPending}
-        onAcknowledge={(id) => action.mutate(() => reporterApi.acknowledge(token, id))}
-      />
+      {/* A completed incident has no instruction any more. */}
+      {view.status !== 'COMPLETED' && (
+        <NoticePanel
+          t={t}
+          party="REPORTER"
+          notice={view.notice}
+          unreachable={link.unreachable}
+          acknowledging={action.isPending}
+          onAcknowledge={(id) => action.mutate(() => reporterApi.acknowledge(token, id))}
+        />
+      )}
       <p role="status" className="flex min-h-14 items-center text-lg leading-snug font-semibold">
         {t(closed ? 'incident.closed' : VOLUNTEER_TEXT[view.volunteer])}
       </p>
@@ -97,12 +106,12 @@ export function ReporterPage() {
               sending={action.isPending}
               onLocation={(location) =>
                 action.mutate(() => reporterApi.setLocation(token, location), {
-                  onSuccess: () => setChosenStep(null),
+                  onSuccess: () => goTo(null),
                 })
               }
               onSkip={() => {
                 setLocationSkipped(true)
-                setChosenStep(null)
+                goTo(null)
               }}
             />
           )}
@@ -119,7 +128,7 @@ export function ReporterPage() {
               layoutKey={view.notice?.id ?? 0}
               onAnswer={(question, value) => {
                 answers.answer(question, value)
-                setChosenStep(null)
+                goTo(null)
               }}
             />
           )}
@@ -129,13 +138,13 @@ export function ReporterPage() {
             source="REPORTER"
             answers={view.answers}
             pending={answers.pending}
-            onChange={setChosenStep}
+            onChange={goTo}
             onRetry={answers.retry}
           />
           {step !== 'LOCATION' && (
             <BigButton
               look={view.location ? 'outline' : 'primary'}
-              onClick={() => setChosenStep('LOCATION')}
+              onClick={() => goTo('LOCATION')}
             >
               <PinIcon />
               <span>

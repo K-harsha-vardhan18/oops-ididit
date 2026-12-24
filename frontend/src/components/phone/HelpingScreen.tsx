@@ -1,7 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { VolunteerAction } from '../../api/links'
 import type { useAnswerSender } from '../../hooks/useAnswerSender'
-import { QUESTIONS, type QuestionKey, type VolunteerView } from '../../types/incident'
+import {
+  QUESTIONS,
+  type AnswerView,
+  type QuestionKey,
+  type VolunteerView,
+} from '../../types/incident'
 import { newestAnswer } from '../../utils/answers'
 import type { Translate } from '../../utils/language'
 import { BaseMap } from '../map/BaseMap'
@@ -26,6 +31,8 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
   const arrived = view.arrivedAt !== null
   // The meeting point appears only after the dispatcher has sent Meet.
   const meetingPoint = view.notice?.instruction === 'MEET' ? view.notice.meetingPoint : null
+  // The map comes first when there is somewhere to go.
+  const goSomewhere = meetingPoint !== null || view.notice?.messageKey === 'notice.locationChanged'
   const map = <VolunteerMap t={t} view={view} meetingPoint={meetingPoint} />
 
   return (
@@ -46,7 +53,7 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
       )}
       {arrived && (
         <>
-          {meetingPoint && map}
+          {goSomewhere && map}
           <BigButton look="dark" disabled={busy} onClick={() => onAction('worse')}>
             <WarningIcon /> {t('volunteer.worse')}
           </BigButton>
@@ -57,7 +64,7 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
             </p>
           )}
           <CheckAnswers t={t} view={view} answers={answers} />
-          {!meetingPoint && map}
+          {!goSomewhere && map}
         </>
       )}
       <Duties t={t} view={view} />
@@ -103,15 +110,24 @@ function VolunteerMap({ t, view, meetingPoint }: VolunteerMapProps) {
   )
 }
 
-/** The four questions again, marked with what the reporter said until the volunteer answers. */
+/** The four questions again, marked with what was said before until this volunteer answers. */
 function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view' | 'answers'>) {
   const [chosen, setChosen] = useState<QuestionKey | null>(null)
+  const section = useRef<HTMLElement>(null)
+  // An earlier volunteer may have answered too. Only what came in after this one arrived is theirs.
+  const arrivedAt = Date.parse(view.arrivedAt ?? '')
+  const isOwn = (a: AnswerView) =>
+    a.source === 'VOLUNTEER' && Date.parse(a.receivedAt) >= arrivedAt
+  const ownAnswers = view.answers.filter(isOwn)
   const ownValue = (question: QuestionKey) =>
-    answers.pending[question]?.value ?? newestAnswer(view.answers, question, 'VOLUNTEER')?.value
+    answers.pending[question]?.value ?? newestAnswer(ownAnswers, question, 'VOLUNTEER')?.value
+  const earlierValue = (question: QuestionKey) =>
+    newestAnswer(view.answers, question, 'VOLUNTEER')?.value ??
+    newestAnswer(view.answers, question, 'REPORTER')?.value
   const question = chosen ?? QUESTIONS.find((q) => !ownValue(q))
 
   return (
-    <section className="grid gap-3">
+    <section ref={section} className="grid scroll-mt-64 gap-3">
       <h2 className="flex items-center gap-2 text-xl font-bold">
         {!question && <CheckIcon />}
         {t(question ? 'volunteer.checkAnswers' : 'question.allSent')}
@@ -120,9 +136,7 @@ function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view
         <QuestionScreen
           t={t}
           question={question}
-          selected={
-            ownValue(question) ?? newestAnswer(view.answers, question, 'REPORTER')?.value ?? null
-          }
+          selected={ownValue(question) ?? earlierValue(question) ?? null}
           layoutKey={view.notice?.id ?? 0}
           onAnswer={(q, value) => {
             answers.answer(q, value)
@@ -133,9 +147,12 @@ function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view
       <AnswerList
         t={t}
         source="VOLUNTEER"
-        answers={view.answers}
+        answers={ownAnswers}
         pending={answers.pending}
-        onChange={setChosen}
+        onChange={(q) => {
+          setChosen(q)
+          section.current?.scrollIntoView()
+        }}
         onRetry={answers.retry}
       />
     </section>

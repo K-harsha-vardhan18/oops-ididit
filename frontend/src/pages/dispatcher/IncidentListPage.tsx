@@ -65,6 +65,7 @@ function IncidentTable() {
 }
 
 function IncidentRow({ incident }: { incident: IncidentSummary }) {
+  const closed = incident.status === 'COMPLETED' || incident.status === 'CANCELLED'
   return (
     <tr className="border-t border-slate-800 align-top">
       <td className="py-2.5 pr-4">
@@ -81,7 +82,7 @@ function IncidentRow({ incident }: { incident: IncidentSummary }) {
         {incident.location ? formatPlace(incident.location) : 'Not known'}
       </td>
       <td className="py-2.5 pr-4">{INCIDENT_LABEL[incident.status]}</td>
-      <td className="py-2.5 pr-4">{SEARCH_LABEL[incident.volunteer]}</td>
+      <td className="py-2.5 pr-4">{closed ? '–' : SEARCH_LABEL[incident.volunteer]}</td>
       <td className="py-2.5 pr-4">{incident.instruction === 'MEET' ? 'Meet' : 'Stay'}</td>
       <td className="space-x-1 py-2">
         {incident.breathingAlert && <AlertTag>Breathing</AlertTag>}

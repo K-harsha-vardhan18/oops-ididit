@@ -66,10 +66,13 @@ export function DecisionPanel({ detail, options, busy, onInstruct }: DecisionPan
 
       {meetBlockers.length > 0 && (
         <Reasons title="Meet is not possible:">
-          {meetBlockers.map((blocker) => BLOCKER_LABEL[blocker])}
+          {(closed ? (['INCIDENT_CLOSED'] as const) : meetBlockers).map((b) => BLOCKER_LABEL[b])}
         </Reasons>
       )}
-      {comparison && !comparison.meetSuggested && (
+      {meetBlockers.length === 0 && !comparison && (
+        <Reasons title="Meet is not possible:">{['The times are not available right now.']}</Reasons>
+      )}
+      {!closed && comparison && !comparison.meetSuggested && (
         <Reasons title="Meet is not suggested:">
           {comparison.reasons.map((reason) => REASON_LABEL[reason])}
         </Reasons>

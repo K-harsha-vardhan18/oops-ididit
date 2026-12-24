@@ -71,8 +71,8 @@ function Incident({ id }: { id: number }) {
       {query.isError && <ConnectionNote error={query.error} updatedAt={query.dataUpdatedAt} />}
       <p className="mb-4 text-sm text-slate-300">
         {INCIDENT_LABEL[summary.status]}. Raised at {formatTime(summary.createdAt)}{' '}
-        {summary.source === 'WEB' ? 'from the web page' : 'from a phone call'}. Volunteer:{' '}
-        {SEARCH_LABEL[summary.volunteer].toLowerCase()}.
+        {summary.source === 'WEB' ? 'from the web page' : 'from a phone call'}.
+        {!closed && ` Volunteer: ${SEARCH_LABEL[summary.volunteer].toLowerCase()}.`}
         {detail.cancelReason && ` Cancelled because: ${detail.cancelReason}`}
       </p>
       <IncidentAlerts
