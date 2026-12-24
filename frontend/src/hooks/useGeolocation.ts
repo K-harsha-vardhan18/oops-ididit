@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import type { GeoPoint } from '../types/incident'
 
 interface GeolocationState {
   latitude: number | null
@@ -7,7 +8,8 @@ interface GeolocationState {
   error: string | null
 }
 
-export function useGeolocation() {
+/** Finds the device location when asked. Browsers allow this only on HTTPS and localhost. */
+export function useGeolocation(onFound?: (location: GeoPoint) => void) {
   const [state, setState] = useState<GeolocationState>({
     latitude: null,
     longitude: null,
@@ -34,6 +36,10 @@ export function useGeolocation() {
           loading: false,
           error: null,
         })
+        onFound?.({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        })
       },
       (err) => {
         setState((s) => ({
@@ -44,7 +50,7 @@ export function useGeolocation() {
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     )
-  }, [])
+  }, [onFound])
 
   const setManual = useCallback((latitude: number, longitude: number) => {
     setState({ latitude, longitude, loading: false, error: null })
