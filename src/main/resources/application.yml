@@ -52,3 +52,8 @@ dispatch:
     loading: 3
     transfer: 3
     min-contact-gain: 5
+
+logging:
+  level:
+    # At its normal level Tomcat logs the full address of a malformed request, which may hold a link token.
+    org.apache.coyote.http11.Http11Processor: warn

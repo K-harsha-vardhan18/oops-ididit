@@ -51,6 +51,11 @@ export function Layout({ children, title, wide = false, mock }: LayoutProps) {
         )}
         {children}
       </main>
+      <footer className={`mx-auto ${containerClass} px-4 pb-6 text-xs text-slate-400`}>
+        <a href="/third-party-licences.txt" className="underline">
+          Licences of the libraries and map data
+        </a>
+      </footer>
     </div>
   )
 }
