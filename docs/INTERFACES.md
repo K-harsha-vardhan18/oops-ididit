@@ -173,6 +173,26 @@ Everything under `/requests`, `/assignments`, `/volunteers` and `/hubs` keeps it
 
 `POST /mock/sms/inbound` with `{ "from": "0000000001", "body": "..." }`. The body carries the incident token, location and answers. Q2 defines the text format with the lead.
 
+### Text messages from the phone (Q2, MOCK)
+
+If an answer cannot be sent, the reporter and volunteer pages offer an `sms:` link with a pre-filled message. No real number receives it: the link uses the made-up number `0000000112`.
+
+```
+MTA1 <token> <latitude>,<longitude> R=Y B=N H=? T=N
+```
+
+- `MTA1` is the format's name and version. The token is the reporter's or volunteer's own link token.
+- The location is `-` if unknown. R, B, H and T are reacts, breathing, heavy bleeding and trapped. `Y`, `N` and `?` are yes, no and not sure. Leave out questions that have no answer.
+
+| Method and path | Who | Body | Reply |
+|---|---|---|---|
+| POST `/api/mock/sms/inbound` | dispatcher (PIN) | `{ "from": "0000000099", "body": "MTA1 ..." }` | 200 with what was understood: `{ party, location, answers }` |
+
+- It shows how a server connected to a real SMS service would read the message. The console's text message page has a form for it, labelled MOCK.
+- Answers and location go through the same services as the web pages, so the same rules apply. A volunteer's message never changes the location.
+- The message is stored in the outbox with direction `INBOUND`, without the token in any log.
+- 400 `SMS_NOT_UNDERSTOOD` if the format is wrong, 404 `LINK_NOT_FOUND` for an unknown token.
+
 ## 7. Errors
 
 `ErrorResponse`: `timestamp`, `status`, `error`, `message`, `path`, `code`, `violations`. In Java: `new BusinessException(message, HttpStatus, code)`.
@@ -190,7 +210,7 @@ Everything under `/requests`, `/assignments`, `/volunteers` and `/hubs` keeps it
 | 409 | `MEET_BLOCKED` | Any `meetBlockers` value applies |
 | 409 | `NO_LOCATION` | Options requested before a location is known |
 | 409 | `NOTICE_OUTDATED` | Acknowledging an old notice |
-| 501 | `NOT_IMPLEMENTED` | Stub from S1 |
+| 400 | `SMS_NOT_UNDERSTOOD` | A simulated incoming message has the wrong format |
 
 ## 8. Java services
 
@@ -240,7 +260,7 @@ Road speeds are in `travel-speeds.yml` (P2). Test settings are in `src/test/reso
 | `/dispatcher/sms` | `SmsOutboxPage` | Dispatcher (MOCK, PIN) |
 | `/admin/volunteers`, `/admin/hubs` | existing pages | Dispatcher (PIN) |
 
-The older `/user/...` and `/volunteer...` routes stay until S2.
+Old addresses: `/user/request` leads to `/accident`; every other unknown address leads to `/`.
 
 - Text comes from `translate(language, key)` in `src/i18n`. Reporter, volunteer and ambulance pages contain no text of their own. Dispatcher and admin pages are English only and may contain text directly.
 - `VITE_USE_MOCK_API=true` makes `src/api` answer from made-up data. Every file under `src/api/mock/` belongs to P3.
@@ -261,3 +281,30 @@ As in section 10.4 of `CONTRACT.md`, plus:
 | `frontend/src/api/mock/`, `frontend/src/utils/` | P3 |
 
 `data/map/*.json` is available in Java as `classpath:map/`.
+
+## 12. Simulator settings (Q1)
+
+**Fixed on 25 December 2026 before the first run, so that nobody can choose them to suit the result.** All are assumptions, not measurements. If one must change, record the old value, the new value and the reason here.
+
+| Setting | Value |
+|---|---|
+| Random seed | 2027 |
+| Crash points | 2,000, spread evenly by road length over all mapped roads except `residential` |
+| Volunteers in the area | low 25, **medium 75**, high 225, at random points on mapped roads |
+| Tier of each volunteer | 50% helper, 25% first aider, 25% transporter |
+| Chance that a volunteer accepts an offer | 50%. Each one who does not costs the 30-second offer time |
+| Extra ambulance delay, added to `dispatch-delay` | **0**, 10 and 20 minutes |
+| Everything else | `application.yml` and `travel-speeds.yml`, as in the app |
+
+- **Main result:** the bold values, medium density and no extra delay. It was chosen in advance and is the one the README leads with, whatever it shows.
+- The same crash points, volunteers and random draws are used for every option, so the comparison is fair.
+- Volunteers are asked in the same order as in section 3.
+- **Meet** follows the suggestion rule, else counts as Wait. **Direct** applies when a transporter accepted, else counts as Wait.
+- **"No volunteer could help"** means nobody accepted, or the one who accepted would arrive after the ambulance.
+- **"Meet was no better"** means a transporter arrived before the ambulance, but the rule did not suggest Meet.
+
+Checks on the main result, reported next to it:
+
+1. NH55 can be crossed at every junction. The map has few crossings, which may make Wait look worse than it is.
+2. All speeds 20% lower.
+3. The share of suggested cases where the ambulance would have passed or missed the meeting point before the dispatcher decides. The calculation assumes it can head there from the start.
