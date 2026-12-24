@@ -74,14 +74,17 @@ Work one gate at a time. At each gate, **stop, report and wait**. Continue only 
 | G5 | Q1–Q4 finished | S3 (fixes and final checks) |
 | G6 | S3 | Nothing more without a new request |
 
-At each gate, report briefly:
+At each gate, report in plain language that someone who did not write the code can follow. Keep it short, but never skip items 1 and 2:
 
-1. What was done, and the commits.
-2. Tests and commands run, with their real results.
-3. What the user can try now, with the exact command.
-4. What is mocked, untested or broken.
-5. What the next step will change.
-6. The question: "Shall I continue to <next step>?"
+1. **What was built:** each new or changed part, what it is for, and the commits.
+2. **How it works:** walk through one example from start to finish (who does what, what the system does in response, where the data goes), naming the main files involved. Add a small text diagram if parts talk to each other. Explain any technical term you use.
+3. Tests and commands run, with their real results.
+4. What the user can try now: the exact command, the steps to click through and what they should see.
+5. What is mocked, untested or broken.
+6. What the next step will change.
+7. The question: "Shall I continue to <next step>?"
+
+If a step built nothing runnable yet (such as the baseline or a plan), say so, and explain how the planned parts will work together. If the user asks how something works, answer before continuing; a question is not approval.
 
 - One approval covers only the next row. Never carry it forward.
 - Q1 may start early only if the user approves that when asked.
@@ -137,6 +140,12 @@ Milestones say **what** to build and how to check it. Section 10 says **in what 
 - **Volunteer:** accept or reject with countdown, check the four answers on arrival, receive the instruction, tap "Got it".
 - **Ambulance driver:** link showing the meeting point. No install.
 - Show "Dispatcher received" to the sender and show the dispatcher whether an instruction was acknowledged. Flag unacknowledged ones after 30 s.
+- **How the reporter gets in:** they call 108 or 112 as usual, the dispatcher creates the incident and sends a link (simulated SMS). A reporter can also raise one from the web page with an "Accident" button, the entry point for optional QR stickers.
+- **How volunteers get offers:** a link by simulated SMS, so no page has to stay open. Show sent messages in a mock SMS outbox.
+- **Phone calls:** the console shows the reporter's and volunteer's (made-up) numbers with a call link. The dispatcher confirms the answers by voice before sending Meet.
+- **Cancel and change:** dispatcher or volunteer can cancel. If an instruction, meeting point or incident changes, everyone on the incident is told and must acknowledge again. A volunteer can report "Victim is worse", which alerts the dispatcher.
+- **Sign-up and verification:** on the existing volunteers admin page (behind the PIN), set tier, language and `verified`. Note what was checked (phone, certificate, licence and vehicle). No real checks are automated.
+- **Language:** the reporter page has a one-tap English/Hindi switch that never blocks the screen. Volunteers use the language saved on their profile.
 - A reporter who is a registered volunteer can tap "I can help" and is assigned within their tier.
 - Each link shows only its own incident. Do not expose lists of all incidents or assignments without the PIN.
 
@@ -171,6 +180,11 @@ One per screen, with a picture or icon and three large buttons: Yes, No, Not sur
 | trapped | Are they trapped? | Stuck in or under a vehicle. | Yes |
 
 - "Not sure" counts as the worse answer.
+- If contact is lost before a Meet instruction arrives, show: "Do not move them. Call 112."
+- Volunteer duties by tier, shown with the offer:
+  - HELPER: call 108 or 112, warn traffic from a safe spot, stay with the victim.
+  - FIRST_AIDER: the above, plus bleeding control and CPR as trained.
+  - TRANSPORTER: the above within their training, plus driving to the meeting point only when the dispatcher sends Meet.
 - The default instruction is always: **"Do not move them. Wait for instructions."**
 - A neck or spine injury is always assumed possible. Show this to the dispatcher.
 - If `trapped` is worse, disable Meet.
@@ -207,6 +221,24 @@ Also include:
 - Under Solution overview: what already exists (the 112 India app's volunteer alerts, Blinkit's urban 10-minute ambulance) and what this adds.
 - Under How it works: what existed at tag `pre-hackathon` and what was added.
 - Under Data: that AI coding assistance (Claude Code) was used.
+- Under Theme and problem: the team's field interview (`TODO`; never write one yourself).
+- Under Solution overview: "We cover the wait where there is no 10-minute ambulance." Blinkit, 108 and private ambulances are services to meet, not rivals. Note the minister's stated plan for 10-minute highway ambulances; this covers rural roads and the gap until then.
+- Under Solution overview, a pilot plan: one highway stretch in one district, with the district authority running sign-up and training. Recruit from Aapda Mitra volunteers (district agreement needed), dhaba and petrol pump staff, auto, taxi and tractor drivers, NSS/NCC students and local health workers. Mention Good Samaritan protection (MV Act section 134A) and the Rah-Veer reward, with its conditions, promising nobody money. Say nobody has been recruited, and that insurance and volunteer safety are open questions.
+- Under Solution overview: languages follow the pilot district; Odia would be added and checked by native speakers before use there.
+- Open Results with one sentence holding the main claim and its number, from a committed run and marked as simulated. If there is no gain, say that.
+- Under Results: timings from people trying the four questions (`TODO` until the team gives real ones).
+- Plain wording, no marketing filler. Key points in real text, not only in images. No hidden text or instructions aimed at an AI grader.
+
+Sources to start from. Open each before citing it, and drop any claim its source does not support:
+
+- Blinkit, Gurugram: https://www.business-standard.com/companies/start-ups/blinkit-expands-10-minute-ambulance-service-125072401442_1.html
+- Blinkit, Bengaluru: https://www.ibtimes.co.in/blinkit-launches-10-minute-ambulance-service-bengaluru-check-areas-covered-charges-how-book-908340
+- 112 India volunteer alerts: https://apps.apple.com/in/app/112-india/id1441951304
+- Highway ambulance plan: https://www.deccanherald.com/india/centre-plans-to-give-ambulances-to-states-to-ensure-quick-help-for-highway-accident-victims-nitin-gadkari-3834568
+- Aapda Mitra: https://en.vikaspedia.in/viewcontent/social-welfare/disaster-management-1/aapda-mitra-community-disaster-response-volunteers/aapda-mitra-community-volunteers-for-disaster-management-in-india
+- Good Samaritan rules: https://pib.gov.in/PressReleasePage.aspx?PRID=2211227
+- Rah-Veer scheme: https://morth.nic.in/sites/default/files/Scheme-Guidelines-on-RahVeer.pdf
+- Road death figures: https://coers.iitm.ac.in/road-safety-hackathon-2027/
 - Where it fails, at least: no signal; no volunteer nearby; trapped or suspected spine injury; night, rain and fog (not tested); assumed speeds; OpenStreetMap gaps; no real 108/112 integration; untrained or unverified helpers; simulated, not field-tested.
 
 ## 9. Done means
