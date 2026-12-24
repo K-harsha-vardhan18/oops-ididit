@@ -1,0 +1,140 @@
+# Demo script
+
+A draft for a 2-minute video: 20 seconds on the problem, 70 on the product, 30 on the impact.
+
+**Status:** written from `docs/INTERFACES.md` before the parts were joined, so nobody has clicked through it yet. Items marked **CHECK** must be confirmed in the running app before filming.
+
+## Safety while testing and filming
+
+- **Never complete a call on the "Call 112" button.** It is a real link to the real emergency number, and a phone or laptop may open its calling app. Show the button, but do not tap it.
+- The call links in the dispatcher console use made-up numbers such as `0000000001`. Do not tap those either.
+- Use only made-up names, numbers and places. Do not film a real crash or a real victim.
+- Keep the MOCK labels and "Prototype for a demo. Not a real emergency service." in the shot.
+
+## Before filming
+
+1. Start the app with a PIN you choose. Restarting clears all data, so each take starts clean.
+
+   ```powershell
+   $env:DISPATCHER_PIN = "<choose-a-pin>"
+   .\mvnw.cmd spring-boot:run
+   ```
+
+   Start the pages as described in section 4 of `README.md`. **CHECK:** the final one-command way to run the app, and its address. The addresses below use `http://localhost:8080`, which is also what the simulated messages use. With the development server the address is `http://localhost:5173`; set `PUBLIC_BASE_URL` to match.
+
+2. Open four separate browser windows and put them side by side:
+
+   | Window | Page | Opened from |
+   |---|---|---|
+   | A. Dispatcher (MOCK) | `/dispatcher` | Type the address, then enter the PIN |
+   | B. Reporter | `/r/<token>` | Link in the mock SMS outbox |
+   | C. Volunteer | `/v/<token>` | Link in the mock SMS outbox |
+   | D. Ambulance (made-up position) | `/a/<token>` | Link on the incident page in window A |
+
+   Keep `/dispatcher/sms` (the mock SMS outbox) open in a second tab of window A. Make windows B, C and D narrow, like a phone.
+
+3. Choose a crash place where the app suggests Meet, and write down where it is. **CHECK:** TODO, pick it once the real map and travel times are in. Do not change the time assumptions to make a place work.
+
+4. Practise twice. An offer expires after 30 seconds, so open the volunteer link soon after the location is sent.
+
+## The script
+
+### 0:00–0:20 The problem
+
+| Time | On screen | Say |
+|---|---|---|
+| 0:00 | A rural stretch of highway, or the map of the demo area. TODO: the team's own footage | "In 2024, rural areas had 70.8 percent of India's road deaths." |
+| 0:08 | The demo map with the made-up ambulance base and a crash far from it | "On a rural road, the ambulance may start a long way off. Someone nearby could get there sooner." |
+| 0:15 | Title: Meet the Ambulance | "We are testing whether a volunteer and the ambulance can meet on the way." |
+
+Source for the figure: the [Road Safety Hackathon 2027 page](https://coers.iitm.ac.in/road-safety-hackathon-2027/), Theme 1, opened on 25 December 2026. Show the source on screen.
+
+### 0:20–1:30 The product
+
+| Time | Window | Click | What should appear | Say |
+|---|---|---|---|---|
+| 0:20 | A | Create an incident with a made-up reporter number | New incident, marked MOCK. Its first instruction is Stay | "The reporter calls 108 or 112 as usual. This mock dispatcher console creates the incident." |
+| 0:25 | A, SMS outbox | Open the reporter's link in window B | A simulated message with a link | "The link goes out by simulated SMS. There is nothing to install." |
+| 0:29 | B | Mark the crash place on the map and confirm it | "Location sent", then "Looking for a volunteer nearby…" | "They mark the place." |
+| 0:34 | A, SMS outbox | Open the volunteer's link in window C | The offer with a countdown, driving time and duties | "The app asks one verified volunteer at a time. This volunteer is made up." |
+| 0:39 | C | **Accept** | Window B: "A volunteer is on the way." | "No answer in 30 seconds, and the next one is asked." |
+| 0:43 | B | Answer the four questions: Yes, Yes, No, No. Tap the Hindi switch once | Each answer appears in window A. Window B shows "Dispatcher received" | "Four questions, each sent as soon as it is tapped, in English or Hindi." |
+| 0:54 | C | **I have arrived**, then check the four answers | The volunteer's answers in window A. The instruction is still "Do not move them. Wait for instructions." | "The default is always: do not move them." |
+| 1:03 | A | Open the comparison | Wait, Meet and Direct times on the map, and whether Meet is suggested | "The app compares waiting with meeting. The dispatcher decides." |
+| 1:12 | A | Choose **Meet**, tick that the answers were confirmed by voice, then confirm | Window C: "Drive the victim to the meeting point." Window D: "Go to the meeting point." | "The dispatcher checks the answers by phone, then confirms. The app never does this by itself." |
+| 1:21 | B, C and D | **Got it** in each | Window A shows who has acknowledged | "If someone does not confirm within 30 seconds, the dispatcher sees it." |
+
+The phone check is only said in the video. Do not place a call.
+
+**CHECK** in the running app:
+
+- The exact button names in the dispatcher console, and where the ambulance link is.
+- That the four answers "Yes, Yes, No, No" raise no alert and leave Meet available.
+- That the chosen crash place gives the "Meet is suggested" result. If it does not, say so in the video or choose another place.
+- That creating the incident and its two simulated messages takes no longer than the script allows. Pages refresh every 2 seconds.
+- That switching to Hindi works in the middle of the questions. The Hindi text has not been checked by a fluent speaker yet. TODO: get it checked before filming.
+- That everything in the video runs from this repository.
+
+If time is short, cut the Hindi switch first, then the volunteer's re-check. Do not cut "Do not move them", the voice check or the confirm step.
+
+### 1:30–2:00 The impact
+
+| Time | On screen | Say |
+|---|---|---|
+| 1:30 | Chart from `results/` | TODO: from the committed simulator run. Say "simulated", the number of crash points, and the main result, even if there is no gain |
+| 1:42 | Table of limits | TODO: from the committed simulator run: how often Meet was suggested, how often nobody could help, and how often Meet was no better |
+| 1:50 | The pilot plan in one line | "These are simulated results, not a field test. No doctor or paramedic has validated the questions and rules. The next step would be medical review, then one highway stretch in one district." |
+
+If a doctor or paramedic reviews the rules before filming, only a team member may change that line.
+
+## Extra scenarios to rehearse
+
+Not for the video, but useful if a judge asks.
+
+| Try this | Expected |
+|---|---|
+| Let an offer run out | "This offer has expired." The next volunteer gets a message |
+| Accept after it ran out | Refused |
+| Reject every offer | Reporter sees "No volunteer yet. Stay here and call 108 or 112." |
+| Answer Yes or Not sure to "Are they trapped?" | Meet is disabled |
+| Answer No or Not sure to "Are they breathing?" | A prominent alert for the dispatcher |
+| Tap **Victim is worse** | Alert for the dispatcher |
+| Change the location after Meet was sent | Everyone goes back to "do not move them" and must tap **Got it** again |
+| Stop the server while the reporter page is open and no Meet was sent | "Do not move them. Call 112." |
+| Open `/dispatcher` without the PIN | No incident data |
+
+**CHECK** all of these after integration.
+
+## Testing on a real phone
+
+Browsers give a page your location, and allow offline pages, only over HTTPS or on `localhost`. A phone opening `http://<laptop address>:8080` gets neither. Marking the place on the map still works.
+
+A tunnel gives your laptop a temporary HTTPS address. One option is [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). Its documentation (opened on 25 December 2026) says it needs no account or domain, is meant for testing and development, has no uptime guarantee, and gives a new address each time. It does need the `cloudflared` program to be installed.
+
+**While the tunnel runs, the prototype is on the public internet.** Anyone with the address can open it, and anyone can report an incident without a PIN.
+
+- Set `DISPATCHER_PIN` to something long that you use nowhere else.
+- Enter only made-up data. Traffic passes through Cloudflare.
+- "Share my location" sends the phone's real position. To avoid that, mark a place on the map instead. The demo roads cover only the area around Rairakhol, so a real position elsewhere is unlikely to give a route.
+- Stop the tunnel as soon as you finish.
+
+Steps:
+
+1. Start the tunnel. It prints an address ending in `trycloudflare.com`.
+
+   ```powershell
+   cloudflared tunnel --url http://localhost:8080
+   ```
+
+2. In a second terminal, start the app with that address, so the links in simulated messages work on the phone.
+
+   ```powershell
+   $env:DISPATCHER_PIN = "<a long PIN>"
+   $env:PUBLIC_BASE_URL = "https://<your-address>.trycloudflare.com"
+   .\mvnw.cmd spring-boot:run
+   ```
+
+3. On the phone, open the `https://` address. Use the simulated messages on the laptop to get the reporter, volunteer and ambulance links.
+4. When finished, press Ctrl+C in the tunnel's terminal, then stop the app.
+
+**CHECK:** these steps have not been tried. They need the packaged app, where port 8080 also serves the pages. The development server on port 5173 refuses unknown addresses by default, so a tunnel to it will not work without a change to `frontend/vite.config.ts`.
