@@ -1,0 +1,11 @@
+{
+  "about": {
+    "madeUp": true,
+    "note": "MADE UP. These are not real ambulance bases. One is placed on the road beside each OpenStreetMap government hospital that is within 2 km of NH55. The rule was fixed before any Wait/Meet result was calculated. See README.md."
+  },
+  "bases": [
+    {"id": "base-1", "name": "Demo base A, Rairakhol (made up)", "latitude": 21.071808, "longitude": 84.340605},
+    {"id": "base-2", "name": "Demo base B, Jujomura (made up)", "latitude": 21.23477, "longitude": 84.12866},
+    {"id": "base-3", "name": "Demo base C, Handapa (made up)", "latitude": 20.951343, "longitude": 84.68631}
+  ]
+}
