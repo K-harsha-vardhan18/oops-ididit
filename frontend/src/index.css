@@ -29,7 +29,7 @@
 }
 
 /* Leaflet's zoom buttons are too small for a thumb. */
-.leaflet-container .leaflet-bar a {
+.leaflet-container .leaflet-control-zoom.leaflet-bar a {
   width: 44px;
   height: 44px;
   line-height: 44px;
