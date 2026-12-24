@@ -9,6 +9,7 @@ import {
 } from '../../types/incident'
 import { newestAnswer } from '../../utils/answers'
 import type { Translate } from '../../utils/language'
+import { smsMessage } from '../../utils/smsMessage'
 import { BaseMap } from '../map/BaseMap'
 import { AnswerList } from './AnswerList'
 import { BigButton } from './BigButton'
@@ -16,9 +17,11 @@ import { ConfirmButton } from './ConfirmButton'
 import { CheckIcon, WarningIcon } from './icons'
 import { Duties } from './OfferScreen'
 import { QuestionScreen } from './QuestionScreen'
+import { SmsFallback } from './SmsFallback'
 
 interface HelpingScreenProps {
   t: Translate
+  token: string
   view: VolunteerView
   answers: ReturnType<typeof useAnswerSender>
   busy: boolean
@@ -27,7 +30,7 @@ interface HelpingScreenProps {
 }
 
 /** After accepting: go there, arrive, check the answers, follow the dispatcher's instruction. */
-export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: HelpingScreenProps) {
+export function HelpingScreen({ t, token, view, answers, busy, onAction, onCancel }: HelpingScreenProps) {
   const arrived = view.arrivedAt !== null
   // The meeting point appears only after the dispatcher has sent Meet.
   const meetingPoint = view.notice?.instruction === 'MEET' ? view.notice.meetingPoint : null
@@ -63,7 +66,7 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
               {t(view.victimWorseSeen ? 'status.dispatcherReceived' : 'volunteer.worseSent')}
             </p>
           )}
-          <CheckAnswers t={t} view={view} answers={answers} />
+          <CheckAnswers t={t} token={token} view={view} answers={answers} />
           {!goSomewhere && map}
         </>
       )}
@@ -119,7 +122,12 @@ function VolunteerMap({ t, view, meetingPoint }: VolunteerMapProps) {
 }
 
 /** The four questions again, marked with what was said before until this volunteer answers. */
-function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view' | 'answers'>) {
+function CheckAnswers({
+  t,
+  token,
+  view,
+  answers,
+}: Pick<HelpingScreenProps, 't' | 'token' | 'view' | 'answers'>) {
   const [chosen, setChosen] = useState<QuestionKey | null>(null)
   const section = useRef<HTMLElement>(null)
   // An earlier volunteer may have answered too. Only what came in after this one arrived is theirs.
@@ -146,6 +154,7 @@ function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view
       {question && (
         <QuestionScreen
           t={t}
+          language={view.language}
           question={question}
           selected={ownValue(question) ?? earlierValue(question) ?? null}
           layoutKey={view.notice?.id ?? 0}
@@ -155,6 +164,11 @@ function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view
           }}
         />
       )}
+      <SmsFallback
+        t={t}
+        pending={answers.pending}
+        message={smsMessage(token, view.incidentLocation, ownValue)}
+      />
       <AnswerList
         t={t}
         source="VOLUNTEER"

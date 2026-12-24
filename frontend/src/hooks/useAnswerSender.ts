@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isUnreachable } from '../api/client'
 import type { AnswerRequest } from '../api/links'
 import type { AnswerValue, QuestionKey } from '../types/incident'
+import type { UnsentAnswers } from '../utils/savedLink'
 
 export interface PendingAnswer {
   value: AnswerValue
@@ -19,11 +20,21 @@ interface Options {
   clockOffset: number
   /** Changes after every successful poll: a sign that the connection works. */
   connectedAt: number
+  /** Answers from before a reload that were not sent. */
+  unsent?: UnsentAnswers
+}
+
+function restore(unsent: UnsentAnswers = {}): PendingAnswers {
+  const pending: PendingAnswers = {}
+  for (const [question, answer] of Object.entries(unsent)) {
+    pending[question as QuestionKey] = { ...answer, state: 'FAILED', canRetry: true, tap: 0 }
+  }
+  return pending
 }
 
 /** Sends each answer as soon as it is tapped, in order, and keeps the ones that failed. */
-export function useAnswerSender({ send, clockOffset, connectedAt }: Options) {
-  const [pending, setPending] = useState<PendingAnswers>({})
+export function useAnswerSender({ send, clockOffset, connectedAt, unsent }: Options) {
+  const [pending, setPending] = useState<PendingAnswers>(() => restore(unsent))
   const queue = useRef<Promise<void>>(Promise.resolve())
   const lastTap = useRef(0)
 
@@ -62,7 +73,9 @@ export function useAnswerSender({ send, clockOffset, connectedAt }: Options) {
       }
     }
   })
-  useEffect(() => retryAll.current(), [connectedAt])
+  useEffect(() => {
+    if (connectedAt) retryAll.current()
+  }, [connectedAt])
 
   return { pending, answer, retry }
 }

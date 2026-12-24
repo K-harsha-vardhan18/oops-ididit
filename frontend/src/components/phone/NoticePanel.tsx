@@ -1,10 +1,16 @@
-import type { NoticeView, PartyRole } from '../../types/incident'
+import { useEffect } from 'react'
+import { useSpokenText } from '../../hooks/useSpokenText'
+import type { Language, NoticeView, PartyRole } from '../../types/incident'
+import { loadClip } from '../../utils/audioClips'
 import type { Translate } from '../../utils/language'
 import { noticeText } from '../../utils/noticeText'
+import { AudioButton } from './AudioButton'
 import { CheckIcon, GoIcon, StopIcon, WarningIcon } from './icons'
 
 interface NoticePanelProps {
   t: Translate
+  /** Give it where the instruction can be listened to. */
+  language?: Language
   party: PartyRole
   notice: NoticeView | null
   unreachable: boolean
@@ -18,6 +24,7 @@ interface NoticePanelProps {
  */
 export function NoticePanel({
   t,
+  language,
   party,
   notice,
   unreachable,
@@ -25,6 +32,12 @@ export function NoticePanel({
   onAcknowledge,
 }: NoticePanelProps) {
   const { main, reason } = noticeText(party, notice, unreachable)
+  // Without contact only the instruction is read out: older news after it could contradict it.
+  const spoken = useSpokenText(language, reason && !unreachable ? [main, reason] : [main])
+  useEffect(() => {
+    // Fetched while there is a connection, because it is needed when there is none.
+    if (language) void loadClip(language, 'safety.contactLost')
+  }, [language])
   const go = notice?.instruction === 'MEET' || (party === 'AMBULANCE' && notice?.kind !== 'CANCELLED')
   const waiting = notice !== null && !notice.acknowledged
   const look = go
@@ -42,6 +55,7 @@ export function NoticePanel({
             <p className="text-xl leading-tight font-bold">{t(main)}</p>
             {reason && <p className="mt-1 text-base font-semibold">{t(reason)}</p>}
           </div>
+          <AudioButton t={t} spoken={spoken} />
           {notice?.acknowledged && (
             <p className="flex shrink-0 flex-col items-center text-sm font-bold">
               <CheckIcon /> {t('action.gotIt')}

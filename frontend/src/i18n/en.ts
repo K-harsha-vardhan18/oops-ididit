@@ -116,6 +116,12 @@ export const en = {
   // Poor network (step Q2)
   'offline.saved': 'Saved on this phone. It will be sent when the connection is back.',
   'offline.sendSms': 'Send by text message instead',
+  'offline.smsDemo':
+    'Demo only: {number} is a made-up number. Nobody receives this message automatically.',
+
+  // Recordings (step Q2)
+  'audio.play': 'Listen',
+  'audio.stop': 'Stop the sound',
 } as const
 
 export type MessageKey = keyof typeof en

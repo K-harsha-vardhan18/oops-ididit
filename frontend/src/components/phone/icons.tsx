@@ -76,6 +76,27 @@ export const PinIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const SpeakerIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 9.5v5h3.5l5 4v-13l-5 4z" />
+    <path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10" />
+  </Icon>
+)
+
+export const SilentIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 9.5v5h3.5l5 4v-13l-5 4z" />
+    <path d="m16 9.5 5 5M21 9.5l-5 5" />
+  </Icon>
+)
+
+export const MessageIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 4.5h16v11.5h-9L6.5 20v-4H4z" />
+    <path d="M8 10.2v.01M12 10.2v.01M16 10.2v.01" strokeWidth={3} />
+  </Icon>
+)
+
 /** One picture for each of the four questions. */
 export function QuestionPicture({ question, className }: IconProps & { question: QuestionKey }) {
   switch (question) {
