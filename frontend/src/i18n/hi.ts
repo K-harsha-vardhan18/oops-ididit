@@ -7,7 +7,7 @@ import type { MessageKey } from './en'
 export const hi: Record<MessageKey, string> = {
   // Shared
   'app.name': 'एम्बुलेंस से मिलें',
-  'app.prototype': 'यह सिर्फ़ डेमो का नमूना है। यह असली इमरजेंसी सेवा नहीं है।',
+  'app.prototype': 'यह सिर्फ़ डेमो का नमूना है। यह असली इमरजेंसी सेवा नहीं है। वॉलंटियर और एम्बुलेंस बनावटी हैं।',
   'action.call112': '112 पर कॉल करें',
   'action.gotIt': 'समझ लिया',
   'action.tryAgain': 'फिर कोशिश करें',

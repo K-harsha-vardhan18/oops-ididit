@@ -1,5 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query'
-import { getErrorStatus, isUnreachable } from '../api/client'
+import { isNotFound, isUnreachable } from '../api/client'
 
 export const POLL_MS = 2000
 
@@ -12,7 +12,7 @@ export function usePolledQuery<T>(queryKey: QueryKey, queryFn: () => Promise<T>,
     queryKey,
     queryFn,
     enabled,
-    refetchInterval: ({ state }) => (getErrorStatus(state.error) === 404 ? false : POLL_MS),
+    refetchInterval: ({ state }) => (isNotFound(state.error) ? false : POLL_MS),
     refetchIntervalInBackground: true,
     networkMode: 'always',
     retry: false,
@@ -21,5 +21,5 @@ export function usePolledQuery<T>(queryKey: QueryKey, queryFn: () => Promise<T>,
   // While the first answer is still missing, each new try clears the error. Remember that one failed.
   const failedBefore = query.data === undefined && query.errorUpdateCount > 0
   const unreachable = query.isError ? isUnreachable(query.error) : failedBefore
-  return { ...query, unreachable, notFound: getErrorStatus(query.error) === 404 }
+  return { ...query, unreachable, notFound: isNotFound(query.error) }
 }

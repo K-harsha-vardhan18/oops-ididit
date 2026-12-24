@@ -88,12 +88,13 @@ class MockSmsTest extends IncidentTestBase {
     }
 
     @Test
-    void sameLocationChangesNothing_andANewOneGoesThroughTheUsualRules() throws Exception {
+    void aLateMessageNeverMovesAnIncidentWhosePlaceIsKnown() throws Exception {
         Raised incident = raise();
-        ok(receive("MTA1 " + incident.reporterToken() + " 21.0,84.4"));
+        // Written before the dispatcher corrected the place, but read afterwards.
+        ok(receive("MTA1 " + incident.reporterToken() + " 21.05,84.4 T=N"));
         assertEquals("notice.stay", detail(incident.id()).at("/notices/0/messageKey").asText());
-        ok(receive("MTA1 " + incident.reporterToken() + " 21.05,84.4"));
-        assertEquals("notice.locationChanged", detail(incident.id()).at("/notices/0/messageKey").asText());
+        assertEquals(21.0, detail(incident.id()).at("/summary/location/latitude").asDouble());
+        assertEquals(List.of("TRAPPED=NO"), answers(detail(incident.id()).get("answers")));
     }
 
     @Test

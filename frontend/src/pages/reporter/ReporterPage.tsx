@@ -71,7 +71,12 @@ export function ReporterPage() {
   if (!view) {
     return (
       <PhonePage t={t} language={language} onLanguage={changeLanguage}>
-        <PageStatus t={t} notFound={link.notFound} unreachable={link.unreachable} />
+        <PageStatus
+          t={t}
+          notFound={link.notFound}
+          unreachable={link.unreachable}
+          withVictim={!link.wasMeet}
+        />
       </PhonePage>
     )
   }

@@ -4,6 +4,7 @@ package com.emergency.dispatch.dto.incident;
 public enum MeetBlocker {
     INCIDENT_CLOSED,
     NO_VOLUNTEER,
+    NOT_VERIFIED,
     NOT_TRANSPORTER,
     VOLUNTEER_NOT_ARRIVED,
     TRAPPED,

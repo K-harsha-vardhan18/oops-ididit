@@ -23,6 +23,7 @@ export type MeetBlocker =
   | 'NOT_TRANSPORTER'
   | 'VOLUNTEER_NOT_ARRIVED'
   | 'TRAPPED'
+  | 'NOT_VERIFIED'
   | 'TRAPPED_NOT_ANSWERED'
   | 'NO_MEETING_POINT'
 export type NotSuggestedReason =
@@ -169,6 +170,10 @@ export interface IncidentSummary {
   breathingAlert: boolean
   victimWorseAlert: boolean
   unacknowledgedAlert: boolean
+  /** Meet is the current instruction, but a rule no longer allows it. */
+  meetProblemAlert: boolean
+  /** The volunteer's answer counts, but the reporter has since given a worse one. */
+  reporterWorseAlert: boolean
 }
 
 export interface OfferView {
@@ -249,4 +254,6 @@ export interface InstructionRequest {
   instruction: InstructionType
   confirmed: boolean
   answersConfirmedByVoice: boolean
+  /** The newest notice on screen. If there is a newer one, the server refuses Meet. */
+  noticeId?: number
 }

@@ -103,11 +103,16 @@ public class IncidentViewService {
                 notice, routeToMeetingPoint(incident, notice));
     }
 
-    /** Only the status. Tier and language are the volunteer's own and let the page pick its text. */
+    /**
+     * Only the status. Tier and language are the volunteer's own and let the page pick its text. If the
+     * incident was cancelled while they were helping, also that notice, because they must acknowledge it.
+     */
     private VolunteerView closedOffer(Assignment offer) {
+        NoticeView notice = offer.getsNotices()
+                ? noticeService.currentView(offer.getRequest().getId(), PartyRole.VOLUNTEER) : null;
         return new VolunteerView(offer.getStatus(), null, clock.instant(),
                 offer.getVolunteer().getTier(), offer.getVolunteer().getLanguage(), null,
-                null, null, List.of(), false, false, null, List.of());
+                null, null, List.of(), false, false, notice, List.of());
     }
 
     public AmbulanceView ambulance(Long incidentId) {
@@ -170,14 +175,18 @@ public class IncidentViewService {
 
     private IncidentSummary summary(HelpRequest incident, List<DispatcherNoticeView> notices) {
         DispatcherNoticeView current = notices.isEmpty() ? null : notices.getFirst();
-        IncidentAnswer breathing = AnswerService.current(answerService.all(incident.getId()))
-                .get(QuestionKey.BREATHING);
+        InstructionType instruction = current == null ? InstructionType.STAY : current.instruction();
+        List<IncidentAnswer> answers = answerService.all(incident.getId());
+        IncidentAnswer breathing = AnswerService.current(answers).get(QuestionKey.BREATHING);
+        boolean open = !DispatchService.isClosed(incident);
         return new IncidentSummary(incident.getId(), incident.getStatus(), incident.getSource(),
                 incident.getCreatedAt(), DispatchService.locationOf(incident).orElse(null), searchState(incident),
-                current == null ? InstructionType.STAY : current.instruction(),
+                instruction,
                 breathing != null && AnswerService.isWorse(breathing),
                 incident.getVictimWorseAt() != null && incident.getVictimWorseSeenAt() == null,
-                current != null && current.acks().stream().anyMatch(ack -> ack.overdue()));
+                current != null && current.acks().stream().anyMatch(ack -> ack.overdue()),
+                open && instruction == InstructionType.MEET && !meetCheckService.check(incident).blockers().isEmpty(),
+                open && AnswerService.reporterSaysWorse(answers));
     }
 
     private VolunteerSearchState searchState(HelpRequest incident) {

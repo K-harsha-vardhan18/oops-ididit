@@ -60,6 +60,7 @@ Tokens are 22 characters holding 128 random bits (`Tokens.newToken()`).
 - `worse`: REACTS or BREATHING answered `NO`; BLEEDING or TRAPPED answered `YES`; any `NOT_SURE`.
 - The answer that counts for each question is the volunteer's newest one. If the volunteer has not answered, it is the reporter's newest one.
 - `breathingAlert` is true when the breathing answer that counts is worse.
+- `reporterWorseAlert` is true when the volunteer's better answer counts, but the reporter has given a worse one after it. It only tells the dispatcher: it does not change which answer counts.
 - `spineInjuryAssumed` is always true.
 - "Dispatcher received" is shown only after the console has reported the answer as seen (`POST /seen`), not merely when the server saved it.
 
@@ -69,8 +70,9 @@ Tokens are 22 characters holding 128 random bits (`Tokens.newToken()`).
 |---|---|
 | `INCIDENT_CLOSED` | The incident is completed or cancelled |
 | `NO_VOLUNTEER` | No accepted offer |
+| `NOT_VERIFIED` | An admin has withdrawn the volunteer's verification since they accepted |
 | `NOT_TRANSPORTER` | The accepted volunteer is not a transporter |
-| `VOLUNTEER_NOT_ARRIVED` | The volunteer has not tapped "I have arrived", or the location changed since |
+| `VOLUNTEER_NOT_ARRIVED` | The volunteer has not tapped "I have arrived", or the location was set or changed since |
 | `TRAPPED` | The trapped answer that counts is worse |
 | `TRAPPED_NOT_ANSWERED` | Nobody has answered the trapped question, or the answer that counts came from a volunteer before the current one arrived |
 | `NO_MEETING_POINT` | The calculation found no meeting point |
@@ -84,17 +86,18 @@ If Meet is not *suggested* but not *blocked*, the dispatcher may still send it. 
 - A party must acknowledge only if it is on the incident: the reporter and ambulance always, the volunteer after accepting.
 - A volunteer who accepts later must acknowledge the current notice. Their 30 seconds start at `acceptedAt`.
 - `overdue`: not acknowledged within `dispatch.ack-timeout`. The first `STAY` notice is never overdue for the reporter or ambulance, because nobody may have opened the link yet.
-- Acknowledging an older notice returns 409 `NOTICE_OUTDATED`.
+- Acknowledging an older notice returns 409 `NOTICE_OUTDATED`. So does sending Meet with the `noticeId` of an older notice: another dispatcher may have sent something meanwhile.
+- A volunteer who was helping when the incident was cancelled still sees that notice and must acknowledge it.
 
 | Event | Kind | Instruction | `messageKey` |
 |---|---|---|---|
 | Incident created, or dispatcher sends Stay | `INSTRUCTION` | `STAY` | `notice.stay` |
 | Dispatcher sends Meet | `INSTRUCTION` | `MEET` | `notice.meet` |
-| Location changed | `INCIDENT_CHANGED` | `STAY` | `notice.locationChanged` |
+| Location changed, or set for the first time after a volunteer accepted | `INCIDENT_CHANGED` | `STAY` | `notice.locationChanged` |
 | Volunteer cancelled | `INCIDENT_CHANGED` | `STAY` | `notice.volunteerChanged` |
 | Incident cancelled | `CANCELLED` | `STAY` | `notice.cancelled` |
 
-A changed location or volunteer always goes back to `STAY`. The app never sends `MEET` by itself. If a trapped answer becomes worse after `MEET`, the console shows the alert and the dispatcher decides.
+A changed location or volunteer always goes back to `STAY`. The app never sends `MEET` by itself. If any blocker appears after `MEET`, for example a worse trapped answer, `meetProblemAlert` is true: the console shows a red alert and the dispatcher decides.
 
 Pages choose the wording for their own party: for `notice.meet` the reporter page shows `notice.meet.reporter` and the ambulance page `notice.meet.ambulance`; for `notice.stay` the ambulance page shows `notice.stay.ambulance`.
 
@@ -122,7 +125,7 @@ Access: **open** = anyone; **token** = whoever has the link; **PIN** = header `X
 | `POST /reporter/{token}/acks` | `AckRequest` | `ReporterView` |
 | `POST /reporter/{token}/help` | `HelpOfferRequest` | 202, no body |
 
-`/help` ("I can help") always returns 202, so it cannot be used to find out who is registered. If the number belongs to a verified, available volunteer and nobody has accepted yet, any waiting offer is cancelled and that volunteer gets an offer (`selfRequested`) by simulated SMS. Opening that link and accepting proves they hold the phone. Their tier still applies.
+`/help` ("I can help") always returns 202 and never says whether the number is registered. Someone who measures response times or watches the search could still guess it. It works once per volunteer and incident. If the number belongs to a verified, available volunteer and nobody has accepted yet, any waiting offer is cancelled and that volunteer gets an offer (`selfRequested`) by simulated SMS. Opening that link and accepting proves they hold the phone. Their tier still applies.
 
 ### Volunteer (offer token in the path)
 
@@ -138,7 +141,7 @@ Access: **open** = anyone; **token** = whoever has the link; **PIN** = header `X
 | `POST /volunteer/{token}/cancel` | `CancelRequest` | `VolunteerView` |
 | `POST /volunteer/{token}/complete` | – | `VolunteerView` |
 
-Before accepting, the volunteer sees the driving time but not the exact place. After an offer closes, the page shows only its status: no location, answers or notice.
+Before accepting, the volunteer sees the driving time but not the exact place. After an offer closes, the page shows only its status: no location or answers. The one exception is the notice described in section 5.
 
 ### Ambulance (token in the path)
 
@@ -169,10 +172,6 @@ Before accepting, the volunteer sees the driving time but not the exact place. A
 
 Everything under `/requests`, `/assignments`, `/volunteers` and `/hubs` keeps its current behaviour but now needs the PIN, including single items, because their numbers are easy to guess.
 
-### Mock inbound SMS (open, built in Q2)
-
-`POST /mock/sms/inbound` with `{ "from": "0000000001", "body": "..." }`. The body carries the incident token, location and answers. Q2 defines the text format with the lead.
-
 ### Text messages from the phone (Q2, MOCK)
 
 If an answer cannot be sent, the reporter and volunteer pages offer an `sms:` link with a pre-filled message. No real number receives it: the link uses the made-up number `0000000112`.
@@ -189,7 +188,7 @@ MTA1 <token> <latitude>,<longitude> R=Y B=N H=? T=N
 | POST `/api/mock/sms/inbound` | dispatcher (PIN) | `{ "from": "0000000099", "body": "MTA1 ..." }` | 200 with what was understood: `{ party, location, answers }` |
 
 - It shows how a server connected to a real SMS service would read the message. The console's text message page has a form for it, labelled MOCK.
-- Answers and location go through the same services as the web pages, so the same rules apply. A volunteer's message never changes the location.
+- Answers and location go through the same services as the web pages, so the same rules apply. A reporter's message sets the location only if none is known yet, because it may be older than a correction. A volunteer's message never does.
 - The message is stored in the outbox with direction `INBOUND`, without the token in any log.
 - 400 `SMS_NOT_UNDERSTOOD` if the format is wrong, 404 `LINK_NOT_FOUND` for an unknown token.
 

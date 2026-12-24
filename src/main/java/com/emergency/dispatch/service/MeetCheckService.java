@@ -77,6 +77,10 @@ public class MeetCheckService {
         if (offer == null || offer.getStatus() != AssignmentStatus.ACCEPTED) {
             blockers.add(MeetBlocker.NO_VOLUNTEER);
         } else {
+            // An admin can change both while the volunteer is helping.
+            if (!offer.getVolunteer().isVerified()) {
+                blockers.add(MeetBlocker.NOT_VERIFIED);
+            }
             if (offer.getVolunteer().getTier() != Tier.TRANSPORTER) {
                 blockers.add(MeetBlocker.NOT_TRANSPORTER);
             }

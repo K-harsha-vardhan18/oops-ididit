@@ -1,6 +1,7 @@
 package com.emergency.dispatch.entity;
 
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
+import com.emergency.dispatch.entity.enums.RequestStatus;
 import com.emergency.dispatch.util.Tokens;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -71,6 +72,17 @@ public class Assignment {
 
     @Version
     private Long version;
+
+    /**
+     * True for the volunteer who is helping, and for the one who was helping when the incident was
+     * cancelled: they may already be moving the victim, so they must read and acknowledge that.
+     * Both were then closed at the same moment. A volunteer who cancelled earlier does not count.
+     */
+    public boolean getsNotices() {
+        return status == AssignmentStatus.ACCEPTED
+                || status == AssignmentStatus.CANCELLED && acceptedAt != null
+                && request.getStatus() == RequestStatus.CANCELLED && closedAt.equals(request.getClosedAt());
+    }
 
     @PrePersist
     void onCreate() {

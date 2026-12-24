@@ -1,5 +1,12 @@
 import type { IncidentDetail } from '../../types/incident'
-import { formatTime, PARTY_LABEL } from '../../utils/labels'
+import { newestAnswer } from '../../utils/answers'
+import {
+  ANSWER_LABEL,
+  BLOCKER_LABEL,
+  formatTime,
+  PARTY_LABEL,
+  QUESTION_LABEL,
+} from '../../utils/labels'
 import { Button } from '../ui'
 
 interface IncidentAlertsProps {
@@ -12,9 +19,27 @@ export function IncidentAlerts({ detail, onWorseSeen }: IncidentAlertsProps) {
   const late = detail.notices
     .reduce((a, b) => (a.id > b.id ? a : b), detail.notices[0])
     ?.acks.filter((ack) => ack.overdue)
+  const reporterWorse = detail.currentAnswers.flatMap((counts) => {
+    const reporters = newestAnswer(detail.answers, counts.question, 'REPORTER')
+    return reporters?.worse && !counts.worse && reporters.id > counts.id ? [reporters] : []
+  })
 
   return (
     <div className="mb-5 space-y-2" aria-live="assertive">
+      {summary.meetProblemAlert && (
+        <Alert title="Meet was sent, but it is not safe to continue without checking">
+          {detail.meetBlockers.map((blocker) => BLOCKER_LABEL[blocker]).join(' ')} The volunteer still
+          sees Meet. Call them, and send Stay if needed.
+        </Alert>
+      )}
+      {summary.reporterWorseAlert && (
+        <Alert title="The reporter now gives a worse answer than the volunteer">
+          {reporterWorse
+            .map((a) => `${QUESTION_LABEL[a.question]} ${ANSWER_LABEL[a.value]}`)
+            .join('. ')}
+          . The volunteer&apos;s earlier answer still counts in the app. Call them.
+        </Alert>
+      )}
       {summary.breathingAlert && (
         <Alert title="The victim may not be breathing">
           The breathing answer that counts is No or Not sure.

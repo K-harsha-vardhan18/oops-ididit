@@ -13,6 +13,8 @@ import type { InboundSmsRequest, InboundSmsResult } from '../types/sms'
 export interface SeenRequest {
   answerIds: number[]
   victimWorse: boolean
+  /** Which "Victim is worse" report was on screen. A newer one stays unseen. */
+  victimWorseAt?: string | null
 }
 
 const incident = (id: number, action = '') =>

@@ -110,7 +110,9 @@ public class NoticeService {
 
     /** Every notice, newest first, with who has acknowledged it. */
     public List<DispatcherNoticeView> dispatcherViews(HelpRequest incident) {
-        Assignment accepted = acceptedOffer(incident.getId()).orElse(null);
+        Assignment accepted = assignmentRepository.findByRequestId(incident.getId()).stream()
+                .filter(Assignment::getsNotices)
+                .findFirst().orElse(null);
         List<IncidentNotice> notices = noticeRepository.findByRequestIdOrderByIdDesc(incident.getId());
         List<DispatcherNoticeView> views = new ArrayList<>();
         for (int i = 0; i < notices.size(); i++) {

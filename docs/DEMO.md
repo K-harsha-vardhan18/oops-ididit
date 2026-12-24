@@ -108,7 +108,7 @@ Not for the video, but useful if a judge asks.
 | Stop the server while the reporter page is open and no Meet was sent | "Do not move them. Call 112." |
 | Open `/dispatcher` without the PIN | No incident data |
 
-All of these have automated tests except stopping the server, which was tried by hand on 25 December 2026.
+The server's part of each row has an automated test. There are no automated tests of the pages. The page texts, and stopping the server, were tried by hand on 25 December 2026.
 
 ## Testing on a real phone
 

@@ -174,6 +174,9 @@ export function summaryView(state: MockState, incident: MockIncident): IncidentS
     unacknowledgedAlert: partiesOf(state, incident).some((party) =>
       isOverdue(state, incident, notice, party),
     ),
+    // Not simulated here; the server works these out.
+    meetProblemAlert: false,
+    reporterWorseAlert: false,
   }
 }
 

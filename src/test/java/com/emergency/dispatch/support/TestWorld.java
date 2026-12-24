@@ -23,6 +23,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A small fake world, so these tests do not depend on the real map: driving 1 km (straight line) takes
@@ -41,6 +43,9 @@ public class TestWorld {
     /** Places with no road to anywhere. */
     public static final double NO_ROAD_LATITUDE = 22.0;
 
+    /** Starting latitudes with a very bad road: 100 minutes extra, although the place is near. */
+    public static final Set<Double> BAD_ROAD_LATITUDES = ConcurrentHashMap.newKeySet();
+
     /** Tests switch this to simulate a calculation without a meeting point. */
     public static volatile boolean meetingPointExists = true;
 
@@ -58,7 +63,8 @@ public class TestWorld {
                 return Optional.empty();
             }
             double km = HaversineUtil.distanceInKm(from.latitude(), from.longitude(), to.latitude(), to.longitude());
-            return Optional.of(new Route(km, km, List.of(from, to)));
+            double minutes = km + (BAD_ROAD_LATITUDES.contains(from.latitude()) ? 100 : 0);
+            return Optional.of(new Route(minutes, km, List.of(from, to)));
         };
     }
 

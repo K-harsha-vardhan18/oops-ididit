@@ -78,7 +78,11 @@ function Incident({ id }: { id: number }) {
       <IncidentAlerts
         detail={detail}
         onWorseSeen={() =>
-          seen.mutate(() => dispatcherApi.seen(id, { answerIds: [], victimWorse: true }))
+          seen.mutate(() => dispatcherApi.seen(id, {
+              answerIds: [],
+              victimWorse: true,
+              victimWorseAt: detail.victimWorseAt,
+            }))
         }
       />
       <ErrorAlert message={action.isError ? getErrorMessage(action.error) : ''} />

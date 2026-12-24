@@ -67,6 +67,18 @@ public class AnswerService {
         return result;
     }
 
+    /**
+     * True if the reporter has given a worse answer after the volunteer's better one. The volunteer's still
+     * counts, but the dispatcher must know about it.
+     */
+    public static boolean reporterSaysWorse(List<IncidentAnswer> oldestFirst) {
+        Map<QuestionKey, IncidentAnswer> volunteers = newestFrom(AnswerSource.VOLUNTEER, oldestFirst);
+        return newestFrom(AnswerSource.REPORTER, oldestFirst).values().stream().anyMatch(reporters -> {
+            IncidentAnswer counts = volunteers.get(reporters.getQuestion());
+            return counts != null && counts.getId() < reporters.getId() && isWorse(reporters) && !isWorse(counts);
+        });
+    }
+
     /** "Not sure" always counts as the worse answer. */
     public static boolean isWorse(IncidentAnswer answer) {
         if (answer.getValue() == AnswerValue.NOT_SURE) {

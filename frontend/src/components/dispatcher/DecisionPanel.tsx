@@ -25,10 +25,14 @@ export function DecisionPanel({ detail, options, busy, onInstruct }: DecisionPan
   const meetReady = meetBlockers.length === 0 && Boolean(comparison?.meet)
   const current = summary.instruction === 'MEET' ? 'Meet' : 'Stay'
 
+  // Notices are newest first. Another dispatcher may have sent one while this one was confirming.
+  const noticeId = detail.notices[0]?.id
+
   // If anything the dispatcher confirmed changes, the confirm step starts again with empty boxes.
   const confirmKey = JSON.stringify([
     detail.currentAnswers.map((a) => a.id),
     detail.activeOffer?.id,
+    noticeId,
     detail.victimWorseAt,
     comparison?.meet?.meetingPoint?.nodeId,
     comparison?.meetSuggested,
@@ -92,7 +96,12 @@ export function DecisionPanel({ detail, options, busy, onInstruct }: DecisionPan
           onBack={() => setConfirming(false)}
           onSend={() => {
             setConfirming(false)
-            onInstruct({ instruction: 'MEET', confirmed: true, answersConfirmedByVoice: true })
+            onInstruct({
+              instruction: 'MEET',
+              confirmed: true,
+              answersConfirmedByVoice: true,
+              noticeId,
+            })
           }}
         />
       )}

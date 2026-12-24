@@ -1,5 +1,6 @@
 package com.emergency.dispatch.dto.volunteer;
 
+import jakarta.validation.constraints.Size;
 import com.emergency.dispatch.entity.enums.Language;
 import com.emergency.dispatch.entity.enums.Speciality;
 import com.emergency.dispatch.entity.enums.Tier;
@@ -25,6 +26,7 @@ import java.util.Set;
 public class VolunteerRequest {
 
     @NotBlank
+    @Size(max = 255)
     private String name;
 
     @NotBlank

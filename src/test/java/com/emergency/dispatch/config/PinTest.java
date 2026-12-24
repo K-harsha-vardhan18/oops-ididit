@@ -66,17 +66,16 @@ class PinTest extends IncidentTestBase {
     }
 
     @Test
-    void browsersOnAnotherAddressCanAskFirstAndCanReadTheRefusal() throws Exception {
+    void otherWebsitesMayNotUseTheConsole() throws Exception {
         mockMvc.perform(options("/api/dispatcher/incidents")
-                        .header("Origin", "http://localhost:5173")
+                        .header("Origin", "http://website.test")
                         .header("Access-Control-Request-Method", "GET")
                         .header("Access-Control-Request-Headers", "X-Dispatcher-Pin"))
-                .andExpect(status().isOk())
-                .andExpect(header().exists("Access-Control-Allow-Origin"))
-                .andExpect(header().string("Access-Control-Allow-Headers", "X-Dispatcher-Pin"));
-        mockMvc.perform(get("/api/dispatcher/incidents").header("Origin", "http://localhost:5173"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+        mockMvc.perform(get("/api/dispatcher/incidents").header("Origin", "http://website.test"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().exists("Access-Control-Allow-Origin"));
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
     @Test

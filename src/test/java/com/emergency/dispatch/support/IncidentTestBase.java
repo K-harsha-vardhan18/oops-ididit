@@ -62,6 +62,7 @@ public abstract class IncidentTestBase {
         }
         clock.reset();
         TestWorld.meetingPointExists = true;
+        TestWorld.BAD_ROAD_LATITUDES.clear();
         hub = hubs.save(Hub.builder().name("Demo hub").latitude(21.05).longitude(84.4).build());
     }
 

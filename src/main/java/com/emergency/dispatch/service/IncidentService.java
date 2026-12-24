@@ -87,7 +87,7 @@ public class IncidentService {
     }
 
     public void acknowledgeByVolunteer(Long offerId, Long noticeId) {
-        Assignment offer = dispatchService.lockAcceptedOffer(offerId);
+        Assignment offer = dispatchService.lockOfferWithNotices(offerId);
         noticeService.acknowledge(offer.getRequest(), PartyRole.VOLUNTEER, noticeId);
     }
 
@@ -96,7 +96,11 @@ public class IncidentService {
         if (seen.answerIds() != null) {
             answerService.markSeen(incidentId, seen.answerIds());
         }
-        if (seen.victimWorse() && incident.getVictimWorseAt() != null && incident.getVictimWorseSeenAt() == null) {
+        // A report that came in after the console showed the last one has not been seen yet.
+        boolean shownIsNewest = seen.victimWorseAt() == null
+                || seen.victimWorseAt().equals(incident.getVictimWorseAt());
+        if (seen.victimWorse() && shownIsNewest
+                && incident.getVictimWorseAt() != null && incident.getVictimWorseSeenAt() == null) {
             incident.setVictimWorseSeenAt(clock.instant());
         }
     }
@@ -114,6 +118,12 @@ public class IncidentService {
         if (!request.confirmed() || !request.answersConfirmedByVoice()) {
             throw new BusinessException("Confirm the instruction, and confirm the answers by voice first",
                     HttpStatus.BAD_REQUEST, ErrorCodes.CONFIRMATION_REQUIRED);
+        }
+        // Another dispatcher may have sent something, or the incident changed, since this one confirmed.
+        if (request.noticeId() != null
+                && noticeService.current(incidentId).filter(n -> n.getId().equals(request.noticeId())).isEmpty()) {
+            throw new BusinessException("The instruction or the incident has changed. Check again before sending Meet.",
+                    HttpStatus.CONFLICT, ErrorCodes.NOTICE_OUTDATED);
         }
         MeetCheckService.MeetCheck check = meetCheckService.check(incident);
         if (!check.blockers().isEmpty()) {

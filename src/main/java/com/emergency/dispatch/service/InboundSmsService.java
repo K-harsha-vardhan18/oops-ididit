@@ -74,7 +74,8 @@ public class InboundSmsService {
     private HelpRequest fromReporter(Long incidentId, GeoPoint location, List<InboundSmsResult.Answer> answers) {
         // Checked here too, so that a message without answers is also refused once the incident is closed.
         HelpRequest incident = dispatch.lockOpenIncident(incidentId);
-        if (location != null) {
+        // The message may have been written long ago, so it never replaces a place that is already known.
+        if (location != null && DispatchService.locationOf(incident).isEmpty()) {
             dispatch.changeLocation(incidentId, location);
         }
         answers.forEach(answer -> incidents.answerByReporter(incidentId, toRequest(answer)));

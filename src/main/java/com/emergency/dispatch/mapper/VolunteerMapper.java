@@ -37,7 +37,10 @@ public class VolunteerMapper {
     public void updateEntity(Volunteer volunteer, VolunteerUpdateRequest request, Hub hub) {
         volunteer.setName(request.getName());
         volunteer.setPhoneNumber(request.getPhoneNumber());
-        volunteer.setStatus(request.getStatus());
+        // Only the dispatch engine makes someone busy. An edit form opened earlier may still say so.
+        if (request.getStatus() != VolunteerStatus.BUSY) {
+            volunteer.setStatus(request.getStatus());
+        }
         volunteer.setHub(hub);
         volunteer.setSpecialities(new HashSet<>(request.getSpecialities()));
         volunteer.setTier(request.getTier() == null ? Tier.HELPER : request.getTier());

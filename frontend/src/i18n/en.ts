@@ -4,7 +4,7 @@
 export const en = {
   // Shared
   'app.name': 'Meet the Ambulance',
-  'app.prototype': 'Prototype for a demo. Not a real emergency service.',
+  'app.prototype': 'Prototype for a demo. Not a real emergency service. Volunteers and ambulances are made up.',
   'action.call112': 'Call 112',
   'action.gotIt': 'Got it',
   'action.tryAgain': 'Try again',

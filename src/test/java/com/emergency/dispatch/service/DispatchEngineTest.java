@@ -77,6 +77,44 @@ class DispatchEngineTest extends IncidentTestBase {
     }
 
     @Test
+    void drivingTimeDecides_notDistance() throws Exception {
+        Volunteer nearOnABadRoad = volunteer(1, Tier.HELPER, 1);
+        Volunteer farther = volunteer(2, Tier.HELPER, 5);
+        TestWorld.BAD_ROAD_LATITUDES.add(nearOnABadRoad.getLatitude());
+        TestWorld.BAD_ROAD_LATITUDES.add(TestWorld.NEAR_BASE.location().latitude());
+
+        Long incident = raise().id();
+        assertEquals(farther.getId(), askedVolunteer(incident));
+        assertEquals("far", detail(incident).at("/ambulanceBase/id").asText());
+    }
+
+    @Test
+    void volunteerWhoIsNoLongerVerifiedOrFreeCannotAccept() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        Long incident = raise().id();
+        String token = waitingOffer(incident).getToken();
+        jdbc.update("UPDATE volunteers SET verified = FALSE");
+        assertRefused(409, "OFFER_CLOSED", volunteerPost(token, "accept", null));
+        jdbc.update("UPDATE volunteers SET verified = TRUE, status = 'INACTIVE'");
+        assertRefused(409, "OFFER_CLOSED", volunteerPost(token, "accept", null));
+        jdbc.update("UPDATE volunteers SET status = 'AVAILABLE'");
+        ok(volunteerPost(token, "accept", null));
+    }
+
+    @Test
+    void anEditFormOpenedWhileTheVolunteerWasHelpingDoesNotKeepThemBusy() throws Exception {
+        Volunteer volunteer = volunteer(1, Tier.HELPER, 1);
+        Long incident = raise().id();
+        acceptWaiting(incident);
+        ok(dispatcherPost(incident, "complete", null));
+        ok(call("PUT", "/api/volunteers/" + volunteer.getId(), """
+                {"name":"Demo Volunteer 1","phoneNumber":"0000000001","status":"BUSY","hubId":%d,
+                 "specialities":["GENERAL_SUPPORT"],"tier":"HELPER","verified":true,
+                 "latitude":21.0,"longitude":84.4}""".formatted(hub.getId())));
+        assertEquals(VolunteerStatus.AVAILABLE, statusOf(volunteer));
+    }
+
+    @Test
     void unverifiedUnavailableOrUnplacedVolunteersAreNeverAsked() throws Exception {
         volunteers.save(newVolunteer(1, Tier.TRANSPORTER, 1).verified(false).build());
         volunteers.save(newVolunteer(2, Tier.TRANSPORTER, 1).status(VolunteerStatus.BUSY).build());

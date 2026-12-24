@@ -10,6 +10,10 @@ spring:
     url: jdbc:h2:mem:dispatch;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
+    hikari:
+      # A request uses at most two connections: its own, and one for the search that starts after saving.
+      # Twice the request threads plus some for the repeated job, so they can never wait for each other.
+      maximum-pool-size: 45
 
   jpa:
     hibernate:
@@ -18,6 +22,9 @@ spring:
 
 server:
   port: 8080
+  tomcat:
+    threads:
+      max: 20
 
 dispatch:
   # Dispatcher console PIN. Leave unset to get a random one, printed in the terminal at startup.

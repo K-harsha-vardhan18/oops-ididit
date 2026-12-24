@@ -199,7 +199,7 @@ class DispatchServiceTest {
         return Volunteer.builder()
                 .id(id)
                 .name("Volunteer " + id)
-                .phoneNumber("9876543210")
+                .phoneNumber("0000000001")
                 .status(VolunteerStatus.AVAILABLE)
                 .specialities(Set.of(speciality))
                 .hub(hub)

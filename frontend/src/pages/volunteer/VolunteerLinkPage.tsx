@@ -53,7 +53,12 @@ export function VolunteerLinkPage() {
   if (!view) {
     return (
       <PhonePage t={t} language={language}>
-        <PageStatus t={t} notFound={link.notFound} unreachable={link.unreachable} />
+        <PageStatus
+          t={t}
+          notFound={link.notFound}
+          unreachable={link.unreachable}
+          withVictim={!link.wasMeet}
+        />
       </PhonePage>
     )
   }
@@ -64,18 +69,8 @@ export function VolunteerLinkPage() {
       onError: (error) => setTaken(getErrorCode(error) === 'OFFER_TAKEN'),
     })
 
-  if (closedText) {
-    return (
-      <PhonePage t={t} language={language}>
-        <p role="status" className="rounded-xl border-4 border-slate-700 p-5 text-2xl font-bold">
-          {t(closedText)}
-        </p>
-      </PhonePage>
-    )
-  }
-
-  return (
-    <PhonePage t={t} language={language}>
+  const notice = (
+    <>
       <NoticePanel
         t={t}
         language={language}
@@ -86,6 +81,27 @@ export function VolunteerLinkPage() {
         onAcknowledge={(id) => action.mutate(() => volunteerLinkApi.acknowledge(token, id))}
       />
       {action.isError && <ActionError>{t(errorText(action.error))}</ActionError>}
+    </>
+  )
+
+  if (closedText) {
+    return (
+      <PhonePage t={t} language={language}>
+        {/* Only there if the incident was cancelled while this volunteer was helping. */}
+        {view.notice ? (
+          notice
+        ) : (
+          <p role="status" className="rounded-xl border-4 border-slate-700 p-5 text-2xl font-bold">
+            {t(closedText)}
+          </p>
+        )}
+      </PhonePage>
+    )
+  }
+
+  return (
+    <PhonePage t={t} language={language}>
+      {notice}
       {view.status === 'ASSIGNED' ? (
         <OfferScreen
           t={t}

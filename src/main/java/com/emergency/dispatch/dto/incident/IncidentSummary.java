@@ -7,8 +7,14 @@ import com.emergency.dispatch.routing.GeoPoint;
 
 import java.time.Instant;
 
-/** One line in the dispatcher's list. */
+/**
+ * One line in the dispatcher's list.
+ *
+ * @param meetProblemAlert    Meet is the current instruction, but a rule no longer allows it
+ * @param reporterWorseAlert  the volunteer's answer counts, but the reporter has since given a worse one
+ */
 public record IncidentSummary(Long id, RequestStatus status, IncidentSource source, Instant createdAt,
                               GeoPoint location, VolunteerSearchState volunteer, InstructionType instruction,
-                              boolean breathingAlert, boolean victimWorseAlert, boolean unacknowledgedAlert) {
+                              boolean breathingAlert, boolean victimWorseAlert, boolean unacknowledgedAlert,
+                              boolean meetProblemAlert, boolean reporterWorseAlert) {
 }

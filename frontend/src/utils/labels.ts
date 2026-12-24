@@ -63,6 +63,7 @@ export const OFFER_LABEL: Record<AssignmentStatus, string> = {
 export const BLOCKER_LABEL: Record<MeetBlocker, string> = {
   INCIDENT_CLOSED: 'The incident is closed.',
   NO_VOLUNTEER: 'No volunteer has accepted.',
+  NOT_VERIFIED: 'The volunteer is not verified any more.',
   NOT_TRANSPORTER: 'The volunteer is not a transporter.',
   VOLUNTEER_NOT_ARRIVED: 'The volunteer has not arrived yet.',
   TRAPPED: 'The victim is trapped, or may be.',

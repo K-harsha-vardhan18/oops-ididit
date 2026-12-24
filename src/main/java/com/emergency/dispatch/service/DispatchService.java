@@ -126,7 +126,10 @@ public class DispatchService {
         events.publishEvent(new SearchNeeded(incident.getId()));
     }
 
-    /** The first location starts the search. A later, different one tells everyone and goes back to Stay. */
+    /**
+     * The first location starts the search. A later, different one tells everyone and goes back to Stay, and
+     * so does the first one if a volunteer has already accepted ("I can help" works without a location).
+     */
     @Transactional
     public void changeLocation(Long incidentId, GeoPoint crash) {
         HelpRequest incident = lockOpenIncident(incidentId);
@@ -137,10 +140,10 @@ public class DispatchService {
         incident.setLatitude(crash.latitude());
         incident.setLongitude(crash.longitude());
         assignNearest(incident, crash);
-        if (previous.isPresent()) {
+        List<Assignment> accepted = assignmentRepository.findByRequestIdAndStatusIn(incidentId, ACCEPTED);
+        if (previous.isPresent() || !accepted.isEmpty()) {
             // Meet needs a volunteer who is at the right place, so they must arrive again.
-            assignmentRepository.findByRequestIdAndStatusIn(incidentId, ACCEPTED)
-                    .forEach(offer -> offer.setArrivedAt(null));
+            accepted.forEach(offer -> offer.setArrivedAt(null));
             noticeService.publishStay(incident, NoticeKind.INCIDENT_CHANGED, "notice.locationChanged");
         }
         events.publishEvent(new SearchNeeded(incidentId));
@@ -246,8 +249,8 @@ public class DispatchService {
 
     /**
      * "I can help" on the reporter page. Does nothing, silently, if the number does not belong to a
-     * volunteer who may be asked. The incident status is left alone, so the reporter page cannot show
-     * whether the number was registered.
+     * volunteer who may be asked. The incident status is left alone, so the reporter page does not say
+     * whether the number was registered. Someone who measures the time could still guess it.
      */
     @Transactional
     public void offerToPhoneOwner(Long incidentId, String phoneNumber) {
@@ -257,13 +260,23 @@ public class DispatchService {
         }
         for (Long volunteerId : volunteerRepository.findVerifiedAvailableIdsByPhone(phoneNumber)) {
             Volunteer volunteer = volunteerRepository.findByIdForUpdate(volunteerId).orElse(null);
-            if (volunteer != null && isFree(volunteer, ACCEPTED)) {
+            if (volunteer != null && isFree(volunteer, ACCEPTED) && !hasAskedThemselves(incidentId, volunteerId)) {
                 assignmentRepository.findByRequestIdAndStatusIn(incidentId, WAITING)
                         .forEach(waiting -> close(waiting, AssignmentStatus.CANCELLED));
                 createOffer(incident, volunteer, true);
                 return;
             }
         }
+    }
+
+    /**
+     * True if this volunteer is being asked right now or has used "I can help" here before. Without this
+     * limit, repeated taps would flood one phone and keep everyone else from being asked.
+     */
+    private boolean hasAskedThemselves(Long incidentId, Long volunteerId) {
+        return assignmentRepository.findByRequestId(incidentId).stream()
+                .filter(offer -> offer.getVolunteer().getId().equals(volunteerId))
+                .anyMatch(offer -> offer.isSelfRequested() || offer.getStatus() == AssignmentStatus.ASSIGNED);
     }
 
     private boolean isFree(Volunteer volunteer, Set<AssignmentStatus> notWhile) {
@@ -377,13 +390,14 @@ public class DispatchService {
     }
 
     private void finish(HelpRequest incident, RequestStatus status) {
+        Instant now = clock.instant();
         incident.setStatus(status);
-        incident.setClosedAt(clock.instant());
+        incident.setClosedAt(now);
         for (Assignment offer : assignmentRepository.findByRequestIdAndStatusIn(
                 incident.getId(), DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES)) {
             boolean helped = offer.getStatus() == AssignmentStatus.ACCEPTED;
             close(offer, helped && status == RequestStatus.COMPLETED
-                    ? AssignmentStatus.COMPLETED : AssignmentStatus.CANCELLED);
+                    ? AssignmentStatus.COMPLETED : AssignmentStatus.CANCELLED, now);
             if (helped) {
                 release(offer.getVolunteer());
             }
@@ -391,8 +405,12 @@ public class DispatchService {
     }
 
     private void close(Assignment offer, AssignmentStatus status) {
+        close(offer, status, clock.instant());
+    }
+
+    private static void close(Assignment offer, AssignmentStatus status, Instant now) {
         offer.setStatus(status);
-        offer.setClosedAt(clock.instant());
+        offer.setClosedAt(now);
     }
 
     private void release(Volunteer volunteer) {
@@ -425,6 +443,17 @@ public class DispatchService {
         Assignment offer = lockIncidentAndGetOffer(offerId);
         requireOpen(offer.getRequest());
         if (offer.getStatus() != AssignmentStatus.ACCEPTED) {
+            throw offerClosed();
+        }
+        return offer;
+    }
+
+    /** Like {@link #lockAcceptedOffer}, but also for the volunteer who was helping when the incident was cancelled. */
+    @Transactional
+    public Assignment lockOfferWithNotices(Long offerId) {
+        Assignment offer = lockIncidentAndGetOffer(offerId);
+        if (!offer.getsNotices()) {
+            requireOpen(offer.getRequest());
             throw offerClosed();
         }
         return offer;

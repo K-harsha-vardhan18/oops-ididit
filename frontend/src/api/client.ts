@@ -53,11 +53,20 @@ export function getErrorCode(error: unknown): string | null {
     : null
 }
 
+/** The server itself says that this does not exist. A tunnel that is down may also answer 404. */
+export function isNotFound(error: unknown): boolean {
+  return (
+    axios.isAxiosError<ApiError>(error) &&
+    error.response?.status === 404 &&
+    error.response.data?.status === 404
+  )
+}
+
 /** No answer from the server, or only from something in front of it. */
 export function isUnreachable(error: unknown): boolean {
   if (!axios.isAxiosError(error)) return false
   const status = error.response?.status
-  return status === undefined || status === 500 || (status >= 502 && status <= 504)
+  return status === undefined || status >= 500 || (status === 404 && !isNotFound(error))
 }
 
 export function getErrorMessage(error: unknown): string {

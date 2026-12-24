@@ -108,7 +108,7 @@ class IncidentFlowTest extends IncidentTestBase {
     }
 
     @Test
-    void volunteerSeesNoPlaceBeforeAccepting_andOnlyTheStatusAfterwards() throws Exception {
+    void volunteerSeesNoPlaceBeforeAccepting_andNothingAboutTheVictimAfterwards() throws Exception {
         volunteer(1, Tier.HELPER, 5);
         Raised incident = raise();
         reporterAnswers(incident, "BREATHING", "NO");
@@ -133,7 +133,29 @@ class IncidentFlowTest extends IncidentTestBase {
         assertTrue(closed.get("incidentLocation").isNull());
         assertTrue(closed.get("drivingMinutes").isNull());
         assertTrue(closed.get("answers").isEmpty());
-        assertTrue(closed.get("notice").isNull());
+        assertEquals("CANCELLED", closed.at("/notice/kind").asText());
+    }
+
+    /** They may already have the victim in the car, so they must read it, and the dispatcher must know. */
+    @Test
+    void volunteerWhoWasHelpingMustAcknowledgeTheCancellation() throws Exception {
+        volunteer(1, Tier.TRANSPORTER, 1);
+        volunteer(2, Tier.HELPER, 2);
+        Raised incident = raise();
+        String gaveUp = acceptWaiting(incident.id());
+        clock.advance(Duration.ofSeconds(1));
+        ok(volunteerPost(gaveUp, "cancel", "{}"));
+        String helping = acceptWaiting(incident.id());
+        clock.advance(Duration.ofSeconds(1));
+        ok(dispatcherPost(incident.id(), "cancel", "{}"));
+
+        clock.advance(Duration.ofSeconds(31));
+        assertTrue(overdue(incident.id(), "VOLUNTEER"));
+        String ack = "{\"noticeId\":" + volunteerPage(helping).at("/notice/id").asLong() + "}";
+        assertTrue(volunteerPage(gaveUp).get("notice").isNull());
+        assertRefused(409, "INCIDENT_CLOSED", volunteerPost(gaveUp, "acks", ack));
+        assertTrue(ok(volunteerPost(helping, "acks", ack)).at("/notice/acknowledged").asBoolean());
+        assertFalse(overdue(incident.id(), "VOLUNTEER"));
     }
 
     @Test
@@ -199,6 +221,11 @@ class IncidentFlowTest extends IncidentTestBase {
         assertEquals("YES", detail.at("/currentAnswers/0/value").asText());
         assertFalse(detail.at("/summary/breathingAlert").asBoolean());
         assertEquals("NO", reporter(incident).at("/answers/0/value").asText());
+
+        // The dispatcher is told about the reporter's later, worse answer until the volunteer answers again.
+        assertTrue(detail.at("/summary/reporterWorseAlert").asBoolean());
+        ok(volunteerPost(token, "answers", answer("BREATHING", "YES")));
+        assertFalse(detail(incident.id()).at("/summary/reporterWorseAlert").asBoolean());
     }
 
     @Test
@@ -217,8 +244,16 @@ class IncidentFlowTest extends IncidentTestBase {
         assertFalse(detail(incident.id()).at("/summary/victimWorseAlert").asBoolean());
         assertFalse(detail(incident.id()).get("victimWorseAt").isNull());
 
+        clock.advance(Duration.ofSeconds(1));
         ok(volunteerPost(token, "worse", null));
         assertTrue(detail(incident.id()).at("/summary/victimWorseAlert").asBoolean());
+
+        // A tap on "I have seen this" that was meant for an earlier report does not hide this one.
+        String seen = "{\"answerIds\":[],\"victimWorse\":true,\"victimWorseAt\":\"%s\"}";
+        ok(dispatcherPost(incident.id(), "seen", seen.formatted(TestWorld.TestClock.START)));
+        assertTrue(detail(incident.id()).at("/summary/victimWorseAlert").asBoolean());
+        ok(dispatcherPost(incident.id(), "seen", seen.formatted(detail(incident.id()).get("victimWorseAt").asText())));
+        assertFalse(detail(incident.id()).at("/summary/victimWorseAlert").asBoolean());
     }
 
     // ---- Meet ----
@@ -249,6 +284,61 @@ class IncidentFlowTest extends IncidentTestBase {
         ok(dispatcherPost(incident.id(), "complete", null));
         assertEquals(List.of("INCIDENT_CLOSED"), blockers(incident.id()));
         assertRefused(409, "INCIDENT_CLOSED", dispatcherPost(incident.id(), "instructions", CONFIRMED_MEET));
+    }
+
+    @Test
+    void meetIsRefusedIfAnotherDispatcherHasSentSomethingMeanwhile() throws Exception {
+        volunteer(1, Tier.TRANSPORTER, 1);
+        Raised incident = raise();
+        readyForMeet(incident);
+        String meet = CONFIRMED_MEET.replace("}", ",\"noticeId\":%d}");
+        long seen = detail(incident.id()).at("/notices/0/id").asLong();
+        ok(dispatcherPost(incident.id(), "instructions", "{\"instruction\":\"STAY\"}"));
+
+        assertRefused(409, "NOTICE_OUTDATED", dispatcherPost(incident.id(), "instructions", meet.formatted(seen)));
+        assertEquals("STAY", detail(incident.id()).at("/summary/instruction").asText());
+        long newest = detail(incident.id()).at("/notices/0/id").asLong();
+        ok(dispatcherPost(incident.id(), "instructions", meet.formatted(newest)));
+    }
+
+    @Test
+    void ifMeetIsNoLongerAllowedAfterItWasSent_theDispatcherIsAlertedAndDecides() throws Exception {
+        Volunteer driver = volunteer(1, Tier.TRANSPORTER, 1);
+        Raised incident = raise();
+        String token = readyForMeet(incident);
+        ok(dispatcherPost(incident.id(), "instructions", CONFIRMED_MEET));
+        assertFalse(detail(incident.id()).at("/summary/meetProblemAlert").asBoolean());
+
+        ok(volunteerPost(token, "answers", answer("TRAPPED", "YES")));
+        assertTrue(detail(incident.id()).at("/summary/meetProblemAlert").asBoolean());
+        assertEquals("MEET", detail(incident.id()).at("/summary/instruction").asText());
+
+        ok(volunteerPost(token, "answers", answer("TRAPPED", "NO")));
+        assertFalse(detail(incident.id()).at("/summary/meetProblemAlert").asBoolean());
+        jdbc.update("UPDATE volunteers SET verified = FALSE WHERE id = ?", driver.getId());
+        assertEquals(List.of("NOT_VERIFIED"), blockers(incident.id()));
+        assertTrue(detail(incident.id()).at("/summary/meetProblemAlert").asBoolean());
+
+        ok(dispatcherPost(incident.id(), "instructions", "{\"instruction\":\"STAY\"}"));
+        assertFalse(detail(incident.id()).at("/summary/meetProblemAlert").asBoolean());
+        assertRefused(409, "MEET_BLOCKED", dispatcherPost(incident.id(), "instructions", CONFIRMED_MEET));
+    }
+
+    /** "I can help" works before the place is known, so "arrived" may be about somewhere else. */
+    @Test
+    void firstLocationAfterTheVolunteerArrived_meansTheyMustArriveAgain() throws Exception {
+        volunteer(1, Tier.TRANSPORTER, 1);
+        Raised incident = raise("{}");
+        String path = "/api/reporter/" + incident.reporterToken();
+        assertEquals(202, call("POST", path + "/help", "{\"phoneNumber\":\"0000000001\"}").status());
+        String token = readyForMeet(incident);
+        clock.advance(Duration.ofSeconds(1));
+        ok(call("PUT", path + "/location", "{\"latitude\":21.0,\"longitude\":84.4}"));
+
+        assertEquals("notice.locationChanged", volunteerPage(token).at("/notice/messageKey").asText());
+        assertEquals(List.of("VOLUNTEER_NOT_ARRIVED"), blockers(incident.id()));
+        ok(volunteerPost(token, "arrived", null));
+        assertEquals(List.of("TRAPPED_NOT_ANSWERED"), blockers(incident.id()));
     }
 
     @Test
@@ -495,6 +585,24 @@ class IncidentFlowTest extends IncidentTestBase {
         assertEquals(202, call("POST", path, "{\"phoneNumber\":\"0000000002\"}").status());
         assertEquals(AssignmentStatus.ACCEPTED, offerStatus(token));
         assertFalse(hasWaitingOffer(incident.id()));
+    }
+
+    @Test
+    void iCanHelp_worksOncePerVolunteer_soTappingAgainCannotFloodThemOrBlockOthers() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        Volunteer other = volunteer(2, Tier.HELPER, 2);
+        Raised incident = raise("{}");
+        String path = "/api/reporter/" + incident.reporterToken();
+        for (int tap = 0; tap < 5; tap++) {
+            assertEquals(202, call("POST", path + "/help", "{\"phoneNumber\":\"0000000001\"}").status());
+        }
+        assertEquals(1, offers.findByRequestId(incident.id()).size());
+
+        ok(call("PUT", path + "/location", "{\"latitude\":21.0,\"longitude\":84.4}"));
+        ok(volunteerPost(waitingOffer(incident.id()).getToken(), "reject", null));
+        assertEquals(other.getId(), askedVolunteer(incident.id()));
+        assertEquals(202, call("POST", path + "/help", "{\"phoneNumber\":\"0000000001\"}").status());
+        assertEquals(other.getId(), askedVolunteer(incident.id()));
     }
 
     // ---- Simulated messages ----

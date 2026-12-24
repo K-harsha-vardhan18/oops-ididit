@@ -5,6 +5,8 @@ The user gave a temporary exception to section 2B of `CONTRACT.md`: until **8:00
 ## Stop-and-ask items waiting for the user
 
 1. **May the old page files be deleted?** `frontend/src/pages/user/*`, and `VolunteerSelectPage`, `OffersPage` and `ActiveAssignmentPage` in `frontend/src/pages/volunteer/`, are no longer used by the app. They are left in place, and nothing else depends on the answer.
+2. **Whose answer should count when the reporter and the volunteer disagree?** Now the volunteer's newest answer always counts, even if the reporter answers later. So if the volunteer said "breathing" or "not trapped" and the reporter then says the opposite, the breathing alert stays off and Meet stays allowed. This also applies after that volunteer has left the incident. Changing it would change a safety rule, so the rule is unchanged. What was added is a red alert that tells the dispatcher about the reporter's later, worse answer.
+   - **Suggestion:** the worse of the two newest answers counts for breathing and trapped, until the volunteer answers again. It is the careful choice, but more Meet decisions would be blocked.
 
 ## Gate reports
 

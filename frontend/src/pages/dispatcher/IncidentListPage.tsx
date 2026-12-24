@@ -85,6 +85,8 @@ function IncidentRow({ incident }: { incident: IncidentSummary }) {
       <td className="py-2.5 pr-4">{closed ? '–' : SEARCH_LABEL[incident.volunteer]}</td>
       <td className="py-2.5 pr-4">{incident.instruction === 'MEET' ? 'Meet' : 'Stay'}</td>
       <td className="space-x-1 py-2">
+        {incident.meetProblemAlert && <AlertTag>Meet: check now</AlertTag>}
+        {incident.reporterWorseAlert && <AlertTag>Reporter: worse</AlertTag>}
         {incident.breathingAlert && <AlertTag>Breathing</AlertTag>}
         {incident.victimWorseAlert && <AlertTag>Victim is worse</AlertTag>}
         {incident.unacknowledgedAlert && <AlertTag>Not acknowledged</AlertTag>}
