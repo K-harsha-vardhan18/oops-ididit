@@ -12,7 +12,7 @@ import { translator, useDeviceLanguage, type Translate } from '../../utils/langu
 export function AmbulancePage() {
   const { token = '' } = useParams()
   const { view, action, ...link } = useLinkView('ambulance', token, ambulanceApi.get)
-  const [language, setLanguage] = useDeviceLanguage()
+  const [language, setLanguage] = useDeviceLanguage('ambulance')
   const t = translator(language)
 
   return (

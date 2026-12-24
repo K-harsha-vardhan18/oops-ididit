@@ -4,7 +4,7 @@ The user gave a temporary exception to section 2B of `CONTRACT.md`: until **8:00
 
 ## Stop-and-ask items waiting for the user
 
-None so far.
+1. **May the old page files be deleted?** `frontend/src/pages/user/*`, and `VolunteerSelectPage`, `OffersPage` and `ActiveAssignmentPage` in `frontend/src/pages/volunteer/`, are no longer used by the app. They are left in place, and nothing else depends on the answer.
 
 ## Gate reports
 
@@ -128,4 +128,69 @@ A rough check tried 303 crash places, each with volunteer drivers within 3 km. M
 
 - After a change of volunteer, the new one must answer the trapped question again before Meet is allowed.
 - After a change of place, the volunteer must tap "I have arrived" again.
+
+
+### G4: the whole demo works end to end (25 December, 2:35 AM IST)
+
+**1. What was built**
+
+P1 to P4 are merged into `hack/meet-ambulance`, one at a time, with all tests and the frontend build run after each. The four worktrees are removed.
+
+| Commit | What it does |
+|---|---|
+| `b685e40`, `4f624cc`, `883034e`, `14c5144` | The four merges |
+| `2b4f573` | Connects the parts, closes two safety gaps, moves the demo volunteers onto roads |
+| `c9941af` | Moves the demo to a fairer place, fixes the volunteer page |
+| The commit with this report | Small page fixes and the checked demo script |
+
+**2. How it works: the demo from start to finish**
+
+```
+Dispatcher (MOCK)      Reporter            Volunteer            Ambulance (made-up position)
+create incident  --->  link by mock SMS
+                       "Do not move them"
+                       four answers  --->  link by mock SMS
+                                           accept, arrive,
+                                           check the answers
+compare, confirm by voice, send Meet --->  "Drive to the        "Go to the
+                       "Got it"            meeting point"       meeting point"
+```
+
+- **The two safety gaps from G3 are closed.** After a change of place, the volunteer must tap "I have arrived" again. An earlier volunteer's "not trapped" no longer allows Meet. The code is in `MeetCheckService` and `DispatchService`.
+- **The old report and volunteer pages can no longer be opened.** `/user/request` leads to the new report page, and other old addresses to the home page.
+
+**3. Tests**
+
+- Backend: 101 tests, 0 failed. `DemoScenarioTest` is new. It runs the demo with the real map and the real demo data.
+- Frontend: build passes, and lint shows only the 2 warnings that were there before.
+- The packaged app started on Java 21, and I clicked through the demo in a browser, using phone-sized pages. These worked: the 30-second offer, Hindi in the middle of the questions, "trapped" blocking Meet, sending Meet to all three pages, "Victim is worse", the warning about a missing "Got it", a changed place, and "Do not move them. Call 112." when the server stops.
+
+**4. What you can try**
+
+In one terminal, from the project folder:
+
+`$env:DISPATCHER_PIN="<choose-a-pin>"; $env:PUBLIC_BASE_URL="http://localhost:5173"; .\mvnw.cmd spring-boot:run`
+
+In a second terminal: `cd frontend; npm ci; npm run dev`
+
+Open http://localhost:5173/dispatcher and enter your PIN. Then follow `docs/DEMO.md`. Q3 will turn this into one command.
+
+**5. Found and fixed while clicking through**
+
+- After "I have arrived", the four questions could be off the screen. The page now goes back to the top at each new stage.
+- **My first demo place was unfair.** The map has no crossing there, so the ambulance had to drive on and turn back, about 3 km each way. That made Meet look better than it should. The new place has no such detour. The simulator will measure how much missing crossings matter overall.
+
+**6. Mocked, untested or broken**
+
+- Mock and labelled as mock: dispatcher console, SMS, volunteers, ambulance positions.
+- The demo place was chosen because Meet is suggested there. It is not a typical result.
+- At the demo place, Direct reaches the hospital in 33 minutes and Meet in 36. Expect a question about this.
+- Not tested: a real phone, real GPS, PostgreSQL, several people using it at once.
+- The page files from before the hackathon are still in `frontend/src/pages/user` and `frontend/src/pages/volunteer`, but nothing uses them.
+
+**7. For you to decide**
+
+May I delete those unused old page files? The contract says to ask before deleting anything outside Superset, so I have left them.
+
+**8. Next: Q1 to Q4.** The simulator, audio and offline support, the one-command run, and an independent review.
 

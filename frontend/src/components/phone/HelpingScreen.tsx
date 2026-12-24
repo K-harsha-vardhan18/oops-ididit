@@ -101,12 +101,20 @@ function VolunteerMap({ t, view, meetingPoint }: VolunteerMapProps) {
     places.push({ location: meetingPoint.location, label: t('ambulance.meetingPoint') })
   }
   return (
-    <BaseMap
-      label={t(meetingPoint ? 'ambulance.meetingPoint' : 'ambulance.accident')}
-      places={places}
-      routes={meetingPoint ? [{ points: view.routeToMeetingPoint, color: '#1e40af' }] : []}
-      className="h-72 rounded-xl border-2 border-slate-700"
-    />
+    <>
+      {meetingPoint && (
+        <h2 className="text-xl font-bold">
+          {t('ambulance.meetingPoint')}
+          <span className="block text-base font-semibold">{meetingPoint.label}</span>
+        </h2>
+      )}
+      <BaseMap
+        label={t(meetingPoint ? 'ambulance.meetingPoint' : 'ambulance.accident')}
+        places={places}
+        routes={meetingPoint ? [{ points: view.routeToMeetingPoint, color: '#1e40af' }] : []}
+        className="h-72 rounded-xl border-2 border-slate-700"
+      />
+    </>
   )
 }
 

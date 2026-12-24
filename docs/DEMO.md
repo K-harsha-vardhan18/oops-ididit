@@ -2,7 +2,7 @@
 
 A draft for a 2-minute video: 20 seconds on the problem, 70 on the product, 30 on the impact.
 
-**Status:** written from `docs/INTERFACES.md` before the parts were joined, so nobody has clicked through it yet. Items marked **CHECK** must be confirmed in the running app before filming.
+**Status:** the product part was clicked through in a desktop browser on 25 December 2026, with the pages in phone size. It has not been timed or tried on a real phone. Items marked **CHECK** are still open.
 
 ## Safety while testing and filming
 
@@ -31,9 +31,17 @@ A draft for a 2-minute video: 20 seconds on the problem, 70 on the product, 30 o
    | C. Volunteer | `/v/<token>` | Link in the mock SMS outbox |
    | D. Ambulance (made-up position) | `/a/<token>` | Link on the incident page in window A |
 
-   Keep `/dispatcher/sms` (the mock SMS outbox) open in a second tab of window A. Make windows B, C and D narrow, like a phone.
+   All links are also on the incident page in window A, under **People**. Keep the window you are using in front: browsers slow down pages in hidden tabs, and the console marks answers as received only while it is visible. Keep `/dispatcher/sms` (the mock SMS outbox) open in a second tab of window A. Make windows B, C and D narrow, like a phone.
 
-3. Choose a crash place where the app suggests Meet, and write down where it is. **CHECK:** TODO, pick it once the real map and travel times are in. Do not change the time assumptions to make a place work.
+3. The demo crash is at 20.90441, 84.49491, on a side road south-east of Kishorenagar. In window A, **Use the demo place (made up)** fills it in. `DemoScenarioTest` checks that Meet is suggested there. The estimated minutes after the report are:
+
+   | | Paramedic reaches the victim | Victim reaches a hospital |
+   |---|---|---|
+   | Wait | 49 | 73 |
+   | Meet | 30 | 36 |
+   | Direct (comparison only) | 33 | 33 |
+
+   **This place was chosen because Meet is suggested there.** At most places it is not, so never present these minutes as a typical result. Direct reaches the hospital slightly sooner here, and a judge may ask about it: Meet brings a paramedic to the victim sooner, and the ambulance crew then continues the journey.
 
 4. Practise twice. An offer expires after 30 seconds, so open the volunteer link soon after the location is sent.
 
@@ -53,26 +61,23 @@ Source for the figure: the [Road Safety Hackathon 2027 page](https://coers.iitm.
 
 | Time | Window | Click | What should appear | Say |
 |---|---|---|---|---|
-| 0:20 | A | Create an incident with a made-up reporter number | New incident, marked MOCK. Its first instruction is Stay | "The reporter calls 108 or 112 as usual. This mock dispatcher console creates the incident." |
+| 0:20 | A | Enter a made-up number, choose **Use the demo place (made up)**, then **Create incident** | New incident, marked MOCK. Its first instruction is Stay. The 30 seconds for the first volunteer start now | "The reporter calls 108 or 112 as usual. This mock dispatcher console creates the incident." |
 | 0:25 | A, SMS outbox | Open the reporter's link in window B | A simulated message with a link | "The link goes out by simulated SMS. There is nothing to install." |
-| 0:29 | B | Mark the crash place on the map and confirm it | "Location sent", then "Looking for a volunteer nearby…" | "They mark the place." |
+| 0:29 | B | Show the page | "Looking for a volunteer nearby…" and "Do not move them" | "The reporter can also mark the place on a map." |
 | 0:34 | A, SMS outbox | Open the volunteer's link in window C | The offer with a countdown, driving time and duties | "The app asks one verified volunteer at a time. This volunteer is made up." |
 | 0:39 | C | **Accept** | Window B: "A volunteer is on the way." | "No answer in 30 seconds, and the next one is asked." |
 | 0:43 | B | Answer the four questions: Yes, Yes, No, No. Tap the Hindi switch once | Each answer appears in window A. Window B shows "Dispatcher received" | "Four questions, each sent as soon as it is tapped, in English or Hindi." |
 | 0:54 | C | **I have arrived**, then check the four answers | The volunteer's answers in window A. The instruction is still "Do not move them. Wait for instructions." | "The default is always: do not move them." |
-| 1:03 | A | Open the comparison | Wait, Meet and Direct times on the map, and whether Meet is suggested | "The app compares waiting with meeting. The dispatcher decides." |
-| 1:12 | A | Choose **Meet**, tick that the answers were confirmed by voice, then confirm | Window C: "Drive the victim to the meeting point." Window D: "Go to the meeting point." | "The dispatcher checks the answers by phone, then confirms. The app never does this by itself." |
+| 1:03 | A | Point at **Wait, Meet and Direct**. Select **Meet** in the table to see its route | Wait, Meet and Direct times and routes, and "The estimated times are better with Meet" | "The app compares waiting with meeting. The dispatcher decides." |
+| 1:12 | A | Choose **Meet…**, tick both boxes, then **Send Meet** | Window C: "Drive the victim to the meeting point." Window D: "Go to the meeting point." | "The dispatcher checks the answers by phone, then confirms. The app never does this by itself." |
 | 1:21 | B, C and D | **Got it** in each | Window A shows who has acknowledged | "If someone does not confirm within 30 seconds, the dispatcher sees it." |
 
 The phone check is only said in the video. Do not place a call.
 
 **CHECK** in the running app:
 
-- The exact button names in the dispatcher console, and where the ambulance link is.
-- That the four answers "Yes, Yes, No, No" raise no alert and leave Meet available.
-- That the chosen crash place gives the "Meet is suggested" result. If it does not, say so in the video or choose another place.
 - That creating the incident and its two simulated messages takes no longer than the script allows. Pages refresh every 2 seconds.
-- That switching to Hindi works in the middle of the questions. The Hindi text has not been checked by a fluent speaker yet. TODO: get it checked before filming.
+- The Hindi text. Switching works in the middle of the questions, but no fluent speaker has checked the wording. TODO: get it checked before filming.
 - That everything in the video runs from this repository.
 
 If time is short, cut the Hindi switch first, then the volunteer's re-check. Do not cut "Do not move them", the voice check or the confirm step.
@@ -103,7 +108,7 @@ Not for the video, but useful if a judge asks.
 | Stop the server while the reporter page is open and no Meet was sent | "Do not move them. Call 112." |
 | Open `/dispatcher` without the PIN | No incident data |
 
-**CHECK** all of these after integration.
+All of these have automated tests except stopping the server, which was tried by hand on 25 December 2026.
 
 ## Testing on a real phone
 
