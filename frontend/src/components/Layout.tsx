@@ -23,7 +23,7 @@ export function Layout({ children, title, wide = false }: LayoutProps) {
             <Link to="/volunteer" className="hover:text-white">
               Volunteer
             </Link>
-            <Link to="/admin/dashboard" className="hover:text-white">
+            <Link to="/admin/volunteers" className="hover:text-white">
               Admin
             </Link>
           </nav>
