@@ -9,7 +9,7 @@ A full-stack emergency volunteer dispatch application. Citizens submit help requ
 | Layer | Technology |
 |-------|------------|
 | Backend | Java 21, Spring Boot 3.4, Spring Data JPA |
-| Database | PostgreSQL (`volunteer_dispatch`) |
+| Database | H2, embedded and in memory (PostgreSQL optional) |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, Leaflet |
 | Analytics | Apache Superset (Docker), embedded via guest token |
 | Tests | JUnit 5, Mockito, Spring MockMvc |
@@ -46,37 +46,29 @@ Install the following before running the project:
 - **Java 21** (JDK)
 - **Maven** (optional — the project includes `mvnw.cmd`)
 - **Node.js 20+** and **npm**
-- **PostgreSQL 14+** running on port `5432`
+- **PostgreSQL 14+** (optional, only for the `postgres` profile)
 - **Docker Desktop** (for Apache Superset)
 
 ## Quick start
 
 Start services in this order:
 
-1. PostgreSQL
-2. Superset (Docker)
-3. Spring Boot backend
-4. React frontend
+1. Superset (Docker)
+2. Spring Boot backend
+3. React frontend
 
-### 1. Database setup
+### 1. Database
 
-Create the database in PostgreSQL:
+Nothing to set up. The app uses an embedded H2 database held in memory, so data is lost when it stops.
 
-```sql
-CREATE DATABASE volunteer_dispatch;
+To use PostgreSQL instead, create a database called `volunteer_dispatch` and start the backend with the `postgres` profile:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "postgres"
+$env:DB_USERNAME = "postgres"
+$env:DB_PASSWORD = "<your-password>"
+.\mvnw.cmd spring-boot:run
 ```
-
-Update database credentials in `src/main/resources/application.yml` if your local PostgreSQL user or password differs:
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/volunteer_dispatch
-    username: postgres
-    password: <your-password>
-```
-
-On first backend startup, Hibernate creates/updates tables automatically (`ddl-auto: update`).
 
 ### 2. Backend
 
@@ -186,7 +178,7 @@ Restart the backend and frontend after changing these values.
 
 | Property | Description |
 |----------|-------------|
-| `spring.datasource.*` | PostgreSQL connection |
+| `spring.datasource.*` | Database connection (H2 by default) |
 | `server.port` | API port (default `8080`) |
 | `superset.url` | Superset base URL |
 | `superset.username` / `superset.password` | Superset admin credentials for guest token API |
@@ -300,7 +292,7 @@ Test reports are written to `target/surefire-reports/`.
 | Issue | Fix |
 |-------|-----|
 | `mvnw.cmd` fails on paths with spaces | Use the included wrapper from the project root (fixed for spaced paths). |
-| Backend cannot connect to PostgreSQL | Verify PostgreSQL is running and credentials in `application.yml` are correct. |
+| Backend cannot connect to PostgreSQL | Only applies to the `postgres` profile. Check that PostgreSQL is running and `DB_USERNAME` and `DB_PASSWORD` are set. |
 | Superset containers stopped | `cd superset && docker compose -f docker-compose-image-tag.yml up -d` |
 | Embedded dashboard is blank | Confirm embed UUID (not permalink ID), backend is running, and `TALISMAN_ENABLED = False` in dev config. |
 | Guest token fails | Enable embedding on the dashboard in Superset; check `superset.username` / `superset.password`. |
