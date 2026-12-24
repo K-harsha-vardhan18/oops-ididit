@@ -2,7 +2,7 @@
 
 A draft for a 2-minute video: 20 seconds on the problem, 70 on the product, 30 on the impact.
 
-**Status:** the product part was clicked through in a desktop browser on 25 December 2026, with the pages in phone size. It has not been timed or tried on a real phone. Items marked **CHECK** are still open.
+**Status:** the product part was clicked through in a desktop browser on 25 December 2026, with the pages in phone size. The clicks alone, done by a script in Chrome, took 37 of the 70 seconds. It has not been timed with a person speaking, or tried on a real phone. Items marked **CHECK** are still open.
 
 ## Safety while testing and filming
 
@@ -76,7 +76,8 @@ The phone check is only said in the video. Do not place a call.
 
 **CHECK** in the running app:
 
-- That creating the incident and its two simulated messages takes no longer than the script allows. Pages refresh every 2 seconds.
+- Practise the timing with someone speaking. Both simulated messages were visible about 4 seconds after creating the incident. Pages refresh every 2 seconds.
+- "Dispatcher received" appears only while window A is really visible on the screen, not behind another window or in a hidden tab.
 - The Hindi text. Switching works in the middle of the questions, but no fluent speaker has checked the wording. TODO: get it checked before filming.
 
 If time is short, cut the Hindi switch first, then the volunteer's re-check. Do not cut "Do not move them", the voice check or the confirm step.

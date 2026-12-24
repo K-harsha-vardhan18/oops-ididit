@@ -279,3 +279,46 @@ I also found that the dispatcher's red alerts scrolled out of view. They now sta
 - The Hindi text is unchecked.
 
 **8. Next: S3.** README results from the committed run, final demo script, final checks.
+
+### G6: final report (25 December, 3:21 AM IST)
+
+**1. The contract's checklist (section 9)**
+
+| Item | Result |
+|---|---|
+| One command runs the app from a clean clone | Yes, on Windows with Java 21. Not tried on Mac or Linux |
+| All tests pass | Yes: 170 of 170 in a clean clone |
+| Demo works end to end, with steps in `docs/DEMO.md` | Yes, in Chrome. The clicks take 37 of the 70 seconds. **Not timed with a person speaking** |
+| Simulator reproduces the README numbers | Yes. A run in a clean clone changed no file, and a script compared the README with the results |
+| README has all eight sections | Yes. Some parts are TODO for the team, see below |
+| A script builds the submission ZIP, and the unzipped copy runs | Yes. It holds no `.git`, `node_modules`, `target` or local data |
+| Final report | This one |
+
+**2. What was built**
+
+The app from accident report to handover: reporter, volunteer, ambulance and dispatcher pages, dispatch with expiring offers, road routing on a saved map, the Wait, Meet and Direct comparison, English and Hindi, offline pages, a simulator with committed results, one command to run it, and a ZIP script. G2 to G5 above have the details.
+
+**3. What was mocked**
+
+The dispatcher console, all SMS, the volunteers and their numbers, the ambulance bases and positions. All are labelled in the app and in the README.
+
+**4. What was cut**
+
+The stretch items: several offers at once, and live positions. I recommend leaving them out. They add risk close to the deadline and would not change the main result.
+
+**5. What is untested or weak**
+
+- A real phone, real GPS, a phone tunnel, Mac and Linux, PostgreSQL, real recordings, Java 25 or newer.
+- The Hindi wording, and the four questions and rules, which no doctor or paramedic has checked.
+- Wrong PINs can be tried without limit.
+- **The idea itself:** in the simulation, Meet changes little for a typical crash, and Direct usually reaches a hospital sooner. Prepare an answer to "why not drive straight to hospital?".
+
+**6. What only the team can do**
+
+- Answer the two questions at the top of this file.
+- Field interview, timings of real people answering the four questions, team names and roles, video, pitch deck, and a licence for the project's own code.
+- Have a fluent speaker check the Hindi. Record the audio if you want it (`frontend/public/audio/README.md`).
+- Try the app once on a real phone.
+- Nothing has been pushed. `main` is unchanged at `01c03ad`.
+- The ZIP holds every committed file, including `CONTRACT.md` and this log. Decide if you want those in the submission.
+- **After any change, make the ZIP again.** Code freeze: 26 December, 12:00 noon IST.
