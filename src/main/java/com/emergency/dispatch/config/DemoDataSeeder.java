@@ -34,16 +34,16 @@ public class DemoDataSeeder implements ApplicationRunner {
         if (hubRepository.count() > 0) {
             return;
         }
-        Hub jujomura = hub("Demo hub Jujomura", 21.235, 84.129);
         Hub handapa = hub("Demo hub Handapa", 20.951, 84.686);
+        Hub rairakhol = hub("Demo hub Rairakhol", 21.074, 84.340);
 
         // The first driver is close to the crash place used in docs/DEMO.md. The unverified one is even
         // closer, to show that they are never asked.
-        volunteer("Demo Driver One", 1, jujomura, 21.16379, 84.10808, Tier.TRANSPORTER, Language.EN, true);
-        volunteer("Demo Driver Two", 2, handapa, 20.95635, 84.47185, Tier.TRANSPORTER, Language.HI, true);
-        volunteer("Demo First Aider", 3, jujomura, 21.23022, 84.12932, Tier.FIRST_AIDER, Language.EN, true);
-        volunteer("Demo Helper", 4, jujomura, 21.11239, 84.21285, Tier.HELPER, Language.HI, true);
-        volunteer("Demo Unverified Driver", 5, jujomura, 21.16663, 84.10676, Tier.TRANSPORTER, Language.EN, false);
+        volunteer("Demo Driver One", 1, handapa, 20.91821, 84.48887, Tier.TRANSPORTER, Language.EN, true);
+        volunteer("Demo Driver Two", 2, rairakhol, 21.07386, 84.34026, Tier.TRANSPORTER, Language.HI, true);
+        volunteer("Demo First Aider", 3, handapa, 20.95635, 84.47185, Tier.FIRST_AIDER, Language.EN, true);
+        volunteer("Demo Helper", 4, handapa, 20.95103, 84.68658, Tier.HELPER, Language.HI, true);
+        volunteer("Demo Unverified Driver", 5, handapa, 20.90240, 84.49109, Tier.TRANSPORTER, Language.EN, false);
     }
 
     private Hub hub(String name, double latitude, double longitude) {

@@ -9,6 +9,9 @@ import { ErrorAlert } from '../ErrorAlert'
 import { Button, Field, Panel, PhoneInput } from '../ui'
 import { PlacePicker } from './PlacePicker'
 
+/** The made-up crash of docs/DEMO.md. DemoScenarioTest checks that Meet is suggested here. */
+const DEMO_PLACE: GeoPoint = { latitude: 20.90441, longitude: 84.49491 }
+
 /** For a call to 108 or 112: the reporter gets a link by simulated text message. */
 export function CreateIncidentForm() {
   const navigate = useNavigate()
@@ -51,6 +54,9 @@ export function CreateIncidentForm() {
             Place (optional). Without it, the search for a volunteer waits.
           </p>
           <PlacePicker value={place} onChange={setPlace} pinLabel="Accident" />
+          <Button type="button" className="mt-2" onClick={() => setPlace(DEMO_PLACE)}>
+            Use the demo place (made up)
+          </Button>
         </div>
         <Button type="submit" look="primary" disabled={create.isPending}>
           Create incident

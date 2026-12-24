@@ -27,15 +27,22 @@ interface BaseMapProps {
   children?: ReactNode
 }
 
-/** Places at the same spot share one marker, so that their labels do not cover each other. */
+/** About 300 m. An ambulance base stands beside its hospital, for example. */
+const SAME_SPOT_DEGREES = 0.003
+
+const isSameSpot = (a: GeoPoint, b: GeoPoint) =>
+  Math.abs(a.latitude - b.latitude) < SAME_SPOT_DEGREES &&
+  Math.abs(a.longitude - b.longitude) < SAME_SPOT_DEGREES
+
+/** Places close together share one marker, so that their labels do not cover each other. */
 function mergePlaces(places: MapPlace[]): MapPlace[] {
-  const merged = new Map<string, MapPlace>()
+  const merged: MapPlace[] = []
   for (const place of places) {
-    const key = toLatLng(place.location).join()
-    const same = merged.get(key)
-    merged.set(key, same ? { ...same, label: `${same.label}, ${place.label}` } : place)
+    const i = merged.findIndex((other) => isSameSpot(other.location, place.location))
+    if (i < 0) merged.push(place)
+    else merged[i] = { ...merged[i], label: `${merged[i].label}, ${place.label}` }
   }
-  return [...merged.values()]
+  return merged
 }
 
 const isSouthOf = (a: MapPlace, b: MapPlace) => a.location.latitude < b.location.latitude

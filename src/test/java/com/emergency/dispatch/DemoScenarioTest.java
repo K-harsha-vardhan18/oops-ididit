@@ -34,7 +34,7 @@ class DemoScenarioTest {
 
     @Test
     void meetIsSuggestedAtTheDemoPlace_andReachesEveryone() throws Exception {
-        String reporter = raise(21.16635, 84.10695);
+        String reporter = raise(20.90441, 84.49491);
         Long id = incidents.findIdByReporterToken(reporter).orElseThrow();
 
         // The unverified driver is nearer, but is never asked.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getErrorCode } from '../../api/client'
 import { volunteerLinkApi } from '../../api/links'
@@ -35,6 +35,12 @@ export function VolunteerLinkPage() {
   const [deviceLanguage] = useDeviceLanguage()
   const language = view?.language ?? deviceLanguage
   const t = translator(language)
+
+  // What matters now is always at the top. Without this, someone who had scrolled down would not see it.
+  const stage = `${view?.status} ${view?.arrivedAt} ${view?.notice?.id}`
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [stage])
 
   if (!view) {
     return (
