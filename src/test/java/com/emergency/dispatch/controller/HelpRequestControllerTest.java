@@ -1,5 +1,7 @@
 package com.emergency.dispatch.controller;
 
+import com.emergency.dispatch.config.DispatchProperties;
+import com.emergency.dispatch.config.PinConfig;
 import com.emergency.dispatch.config.WebConfig;
 import com.emergency.dispatch.dto.request.HelpRequestCreateRequest;
 import com.emergency.dispatch.dto.request.HelpRequestResponse;
@@ -12,6 +14,7 @@ import com.emergency.dispatch.service.HelpRequestService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -30,7 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(HelpRequestController.class)
-@Import({WebConfig.class, GlobalExceptionHandler.class})
+@EnableConfigurationProperties(DispatchProperties.class)
+@Import({WebConfig.class, PinConfig.class, GlobalExceptionHandler.class})
 class HelpRequestControllerTest {
 
     @Autowired
@@ -58,7 +62,7 @@ class HelpRequestControllerTest {
 
         when(helpRequestService.create(any())).thenReturn(response);
 
-        mockMvc.perform(post("/api/requests")
+        mockMvc.perform(post("/api/requests").header("X-Dispatcher-Pin", "test-pin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validCreateRequest())))
                 .andExpect(status().isCreated())
@@ -82,7 +86,7 @@ class HelpRequestControllerTest {
 
         when(helpRequestService.findById(1L)).thenReturn(response);
 
-        mockMvc.perform(get("/api/requests/1"))
+        mockMvc.perform(get("/api/requests/1").header("X-Dispatcher-Pin", "test-pin"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ASSIGNED"));
     }
@@ -92,7 +96,7 @@ class HelpRequestControllerTest {
         when(helpRequestService.findById(99L))
                 .thenThrow(new ResourceNotFoundException("Request", 99L));
 
-        mockMvc.perform(get("/api/requests/99"))
+        mockMvc.perform(get("/api/requests/99").header("X-Dispatcher-Pin", "test-pin"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Request not found with id: 99"));
     }
@@ -101,7 +105,7 @@ class HelpRequestControllerTest {
     void create_withInvalidBody_returns400() throws Exception {
         HelpRequestCreateRequest invalid = HelpRequestCreateRequest.builder().build();
 
-        mockMvc.perform(post("/api/requests")
+        mockMvc.perform(post("/api/requests").header("X-Dispatcher-Pin", "test-pin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalid)))
                 .andExpect(status().isBadRequest())
@@ -124,7 +128,7 @@ class HelpRequestControllerTest {
 
         when(helpRequestService.markCompleted(1L)).thenReturn(response);
 
-        mockMvc.perform(put("/api/requests/1/complete"))
+        mockMvc.perform(put("/api/requests/1/complete").header("X-Dispatcher-Pin", "test-pin"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
     }
@@ -133,7 +137,7 @@ class HelpRequestControllerTest {
     void findAll_returns200() throws Exception {
         when(helpRequestService.findAll()).thenReturn(List.of());
 
-        mockMvc.perform(get("/api/requests"))
+        mockMvc.perform(get("/api/requests").header("X-Dispatcher-Pin", "test-pin"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
     }
