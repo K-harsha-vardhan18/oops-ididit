@@ -196,3 +196,86 @@ May I delete those unused old page files? The contract says to ask before deleti
 
 **8. Next: Q1 to Q4.** The simulator, audio and offline support, the one-command run, and an independent review.
 
+
+### G5: simulator, offline, packaging and review merged (25 December, 3:15 AM IST)
+
+**1. What was built**
+
+| Step | Commits | What it does |
+|---|---|---|
+| Q1 | `b8fa119`, merge `6b8089f` | The simulator and its committed results |
+| Q2 | `aa514b2`, `09fb385`, merge `92496ea` | Offline phone pages, recordings if the files exist, text message fallback |
+| Q3 | `29233e3` to `efdff87`, merge `7542c4c` | One command to run the app, a script for the submission ZIP, licence texts |
+| Q4 | No commits: read-only review | 14 findings |
+| Lead | `5477062`, `23d64bb`, and the alert commit after it | Fixes for the findings |
+
+The four worktrees are removed.
+
+**2. The most important result: Meet changes little for a typical crash**
+
+Simulated, 2,000 made-up crashes, 75 volunteers in the area. The settings were written down before the first run.
+
+| Median minutes after the report | Wait | Meet | Direct |
+|---|---|---|---|
+| First helper arrives (ambulance alone: 21.6) | 10.6 | 10.6 | 10.8 |
+| Paramedic reaches the victim | 21.6 | 20.9 | 26.5 |
+| Victim reaches a hospital | 39.9 | 37.9 | 34.2 |
+
+- Meet was suggested in **11.3%** of crashes. There, paramedic contact came 7.8 minutes sooner (median).
+- In **96.9%** of those crashes, driving straight to hospital would have got there sooner than Meet. In a third of them, even before Meet reached a paramedic.
+- The clear gain is a first helper after about 11 minutes instead of 22. It comes from sending a volunteer at all, not from Meet.
+- Meet helps more when the ambulance is late: suggested in 54% of crashes with 20 minutes of extra delay.
+
+**3. How it works: one crash in the simulator**
+
+```
+random place on a road --> nearest ambulance base by driving time
+                       --> 75 random volunteers, asked in the app's order, each says yes half the time
+                       --> the app's own Wait / Meet / Direct calculation --> one row in main.csv
+```
+
+- **Offline:** a *service worker* is a small program the browser keeps for a page. It saves the page files, so a link that was opened once also opens without a network. Answers wait on the phone and are sent later.
+- **One command:** `scripts\run.cmd` checks for Java 21, builds the pages and server into one file if something changed, and starts it.
+
+**4. Tests, with real results**
+
+- Backend: **170 tests, 0 failed**. Frontend build and lint pass, with the same 2 warnings as before.
+- Simulator: I ran it again. All four result files were identical to the committed ones, byte for byte.
+- ZIP: unpacked into a new folder with a space in its name, and started with `scripts\run.cmd`. Only Java 21 was available to it. It answered after about 75 seconds with downloads already saved. The first run ever took about 8 minutes.
+- 60 reports sent at the same moment: all accepted in 1.1 seconds. Before the fix, 47 of 60 failed.
+- 19 page checks in real Chrome, driven by a script, against the packaged app: all passed. They cover sending Meet to all three pages, the new alerts, reloading without a network, and restarting the server.
+
+**5. Review findings**
+
+| Finding | Now |
+|---|---|
+| No alert if the victim turns out to be trapped after Meet was sent | Fixed: red alert, also in the list |
+| Pages kept an old "drive the victim" after their link stopped working | Fixed |
+| Meet possible for a place the volunteer never went to | Fixed |
+| Meet possible after a volunteer lost their verification | Fixed |
+| Meet could overwrite another dispatcher's Stay unnoticed | Fixed: refused, and the boxes are empty again |
+| A cancelled incident did not reach the volunteer properly | Fixed: they must tap "Got it" |
+| Ten reports at once froze the server for 30 seconds | Fixed |
+| "I can help" could flood one phone | Fixed: once per volunteer and incident |
+| Other websites could call the API from a browser | Fixed |
+| An old edit form could leave a volunteer busy for good | Fixed |
+| Rules without a test | Tests added |
+| The volunteer's better answer hides the reporter's later, worse one | **Partly:** the dispatcher now gets an alert. The rule itself is question 2 above |
+| Wrong PINs can be tried without limit | **Not fixed.** Use a long PIN with a public tunnel |
+| Response times could reveal whether a number is registered | **Not fixed.** The documents no longer claim otherwise |
+
+I also found that the dispatcher's red alerts scrolled out of view. They now stay at the top.
+
+**6. What you can try**
+
+`.\scripts\run.cmd`, then open http://localhost:8080. The PIN is in the terminal. On this computer npm's shared folder is broken, so first run `$env:npm_config_cache = "$env:TEMP\npm-cache"`. Results: `results/summary.md`.
+
+**7. Mocked, untested or broken**
+
+- Mock: the SMS number and delivery, volunteers, ambulance positions, the dispatcher console.
+- Offline mode does not work in the Claude app's built-in browser. Use Chrome.
+- After a reload without a network, a location chosen offline is lost.
+- Not tested: a real phone, real GPS, a tunnel, PostgreSQL, Mac and Linux, real recordings, Java 25 or newer.
+- The Hindi text is unchecked.
+
+**8. Next: S3.** README results from the committed run, final demo script, final checks.
