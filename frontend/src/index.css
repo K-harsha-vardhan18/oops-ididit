@@ -14,3 +14,20 @@ textarea,
 button {
   font: inherit;
 }
+
+/* Emergency pages: react to a tap at once instead of waiting for a double tap. */
+button,
+a {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}

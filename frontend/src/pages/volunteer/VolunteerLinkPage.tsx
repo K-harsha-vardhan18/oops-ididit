@@ -1,4 +1,95 @@
-// STUB from step S1. P3 builds this page: offer with countdown, answers, instruction.
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { getErrorCode } from '../../api/client'
+import { volunteerLinkApi } from '../../api/links'
+import { HelpingScreen } from '../../components/phone/HelpingScreen'
+import { NoticePanel } from '../../components/phone/NoticePanel'
+import { OfferScreen } from '../../components/phone/OfferScreen'
+import { ActionError, PageStatus } from '../../components/phone/PageStatus'
+import { PhonePage } from '../../components/phone/PhonePage'
+import { useAnswerSender } from '../../hooks/useAnswerSender'
+import { useLinkView } from '../../hooks/useLinkView'
+import type { MessageKey } from '../../i18n'
+import type { AssignmentStatus } from '../../types'
+import { errorText } from '../../utils/errorText'
+import { translator, useDeviceLanguage } from '../../utils/language'
+
+const CLOSED_TEXT: Partial<Record<AssignmentStatus, MessageKey>> = {
+  EXPIRED: 'offer.expired',
+  REJECTED: 'offer.rejected',
+  CANCELLED: 'offer.cancelled',
+  COMPLETED: 'offer.completed',
+}
+
 export function VolunteerLinkPage() {
-  return <p>VolunteerLinkPage: not built yet</p>
+  const { token = '' } = useParams()
+  const link = useLinkView('volunteer', token, volunteerLinkApi.get)
+  const { view, action, send } = link
+  const answers = useAnswerSender({
+    send: (answer) => send(() => volunteerLinkApi.answer(token, answer)),
+    clockOffset: link.clockOffset,
+    connectedAt: link.dataUpdatedAt,
+  })
+  // The offer's own status does not say that someone else was faster; only the failed accept does.
+  const [taken, setTaken] = useState(false)
+  const [deviceLanguage] = useDeviceLanguage()
+  const language = view?.language ?? deviceLanguage
+  const t = translator(language)
+
+  if (!view) {
+    return (
+      <PhonePage t={t} language={language}>
+        <PageStatus t={t} notFound={link.notFound} unreachable={link.unreachable} />
+      </PhonePage>
+    )
+  }
+
+  const closedText = taken ? 'offer.taken' : CLOSED_TEXT[view.status]
+  const act = (name: Parameters<typeof volunteerLinkApi.act>[1]) =>
+    action.mutate(() => volunteerLinkApi.act(token, name), {
+      onError: (error) => setTaken(getErrorCode(error) === 'OFFER_TAKEN'),
+    })
+
+  if (closedText) {
+    return (
+      <PhonePage t={t} language={language}>
+        <p role="status" className="rounded-xl border-4 border-slate-700 p-5 text-2xl font-bold">
+          {t(closedText)}
+        </p>
+      </PhonePage>
+    )
+  }
+
+  return (
+    <PhonePage t={t} language={language}>
+      <NoticePanel
+        t={t}
+        party="VOLUNTEER"
+        notice={view.notice}
+        unreachable={link.unreachable}
+        acknowledging={action.isPending}
+        onAcknowledge={(id) => action.mutate(() => volunteerLinkApi.acknowledge(token, id))}
+      />
+      {action.isError && <ActionError>{t(errorText(action.error))}</ActionError>}
+      {view.status === 'ASSIGNED' ? (
+        <OfferScreen
+          t={t}
+          view={view}
+          clockOffset={link.clockOffset}
+          busy={action.isPending}
+          onAccept={() => act('accept')}
+          onReject={() => act('reject')}
+        />
+      ) : (
+        <HelpingScreen
+          t={t}
+          view={view}
+          answers={answers}
+          busy={action.isPending}
+          onAction={act}
+          onCancel={() => action.mutate(() => volunteerLinkApi.cancel(token))}
+        />
+      )}
+    </PhonePage>
+  )
 }
