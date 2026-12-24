@@ -20,6 +20,10 @@
     <properties>
         <java.version>21</java.version>
         <lombok.version>1.18.38</lombok.version>
+        <!-- Downloaded by the build into target/, so nobody has to install Node. Vite 6 needs 18, 20 or 22 and later. -->
+        <frontend.node.version>v22.24.0</frontend.node.version>
+        <!-- mvnw package -Dfrontend.skip leaves the pages out. -->
+        <frontend.skip>false</frontend.skip>
     </properties>
 
     <dependencies>
@@ -97,6 +101,49 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+            <!-- Builds the pages into the jar. This happens after the tests, so "mvnw test" does not wait for it. -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>2.0.2</version>
+                <configuration>
+                    <workingDirectory>frontend</workingDirectory>
+                    <installDirectory>target/frontend-tools</installDirectory>
+                    <skip>${frontend.skip}</skip>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                        <configuration>
+                            <nodeVersion>${frontend.node.version}</nodeVersion>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>install-page-libraries</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>ci --no-audit --no-fund</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>build-pages</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run build -- --outDir ../target/classes/static --emptyOutDir</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

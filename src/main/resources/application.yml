@@ -20,11 +20,19 @@ spring:
       ddl-auto: create-drop
     open-in-view: false
 
+  # The pages are served by PagesConfig, which knows which addresses are pages and which are files.
+  web:
+    resources:
+      add-mappings: false
+
 server:
   port: 8080
   tomcat:
     threads:
       max: 20
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/manifest+json,image/svg+xml,text/plain
 
 dispatch:
   # Dispatcher console PIN. Leave unset to get a random one, printed in the terminal at startup.

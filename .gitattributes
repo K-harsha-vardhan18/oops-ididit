@@ -2,3 +2,5 @@
 * text=auto
 mvnw text eol=lf
 *.sh text eol=lf
+*.cmd text eol=crlf
+frontend/public/third-party-licences.txt text eol=lf
