@@ -48,6 +48,19 @@ public class SmsService {
                 "Something changed for the accident you are helping with. Open this link to read it:");
     }
 
+    /** A message that came in and was understood. The body holds a token: show it only behind the PIN. */
+    @Transactional
+    public void saveInbound(HelpRequest incident, PartyRole party, String phoneNumber, String body) {
+        smsRepository.save(MockSms.builder()
+                .request(incident)
+                .direction(SmsDirection.INBOUND)
+                .party(party)
+                .phoneNumber(phoneNumber)
+                .body(body)
+                .createdAt(clock.instant())
+                .build());
+    }
+
     private void send(HelpRequest incident, PartyRole party, String phoneNumber, String path, String text) {
         String baseUrl = properties.publicBaseUrl().replaceAll("/+$", "");
         smsRepository.save(MockSms.builder()

@@ -8,6 +8,7 @@ import { OfferScreen } from '../../components/phone/OfferScreen'
 import { ActionError, PageStatus } from '../../components/phone/PageStatus'
 import { PhonePage } from '../../components/phone/PhonePage'
 import { useAnswerSender } from '../../hooks/useAnswerSender'
+import { useKeepLink } from '../../hooks/useKeepLink'
 import { useLinkView } from '../../hooks/useLinkView'
 import type { MessageKey } from '../../i18n'
 import type { AssignmentStatus } from '../../types'
@@ -29,6 +30,13 @@ export function VolunteerLinkPage() {
     send: (answer) => send(() => volunteerLinkApi.answer(token, answer)),
     clockOffset: link.clockOffset,
     connectedAt: link.dataUpdatedAt,
+    unsent: link.unsent,
+  })
+  useKeepLink({
+    token,
+    link,
+    pending: answers.pending,
+    closed: view !== undefined && view.status in CLOSED_TEXT,
   })
   // The offer's own status does not say that someone else was faster; only the failed accept does.
   const [taken, setTaken] = useState(false)
@@ -70,6 +78,7 @@ export function VolunteerLinkPage() {
     <PhonePage t={t} language={language}>
       <NoticePanel
         t={t}
+        language={language}
         party="VOLUNTEER"
         notice={view.notice}
         unreachable={link.unreachable}
@@ -89,6 +98,7 @@ export function VolunteerLinkPage() {
       ) : (
         <HelpingScreen
           t={t}
+          token={token}
           view={view}
           answers={answers}
           busy={action.isPending}

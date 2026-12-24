@@ -19,6 +19,7 @@ public class PinConfig implements WebMvcConfigurer {
                 "/api/requests/**",
                 "/api/assignments/**",
                 "/api/volunteers/**",
-                "/api/hubs/**");
+                "/api/hubs/**",
+                "/api/mock/**");
     }
 }

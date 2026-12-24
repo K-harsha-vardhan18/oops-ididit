@@ -1,14 +1,17 @@
+import { useSpokenText } from '../../hooks/useSpokenText'
 import { useTapGuard } from '../../hooks/useTapGuard'
-import { QUESTIONS, type AnswerValue, type QuestionKey } from '../../types/incident'
+import { QUESTIONS, type AnswerValue, type Language, type QuestionKey } from '../../types/incident'
 import { ANSWER_TEXT, questionText } from '../../utils/answers'
 import type { Translate } from '../../utils/language'
 import { ANSWER_ICONS } from './answerIcons'
+import { AudioButton } from './AudioButton'
 import { QuestionPicture } from './icons'
 
 const VALUES: AnswerValue[] = ['YES', 'NO', 'NOT_SURE']
 
 interface QuestionScreenProps {
   t: Translate
+  language: Language
   question: QuestionKey
   /** The answer known so far, shown as marked. */
   selected: AnswerValue | null
@@ -20,12 +23,17 @@ interface QuestionScreenProps {
 /** One question with a picture and three large buttons. A tap sends the answer at once. */
 export function QuestionScreen({
   t,
+  language,
   question,
   selected,
   layoutKey,
   onAnswer,
 }: QuestionScreenProps) {
-  const tappedTooSoon = useTapGuard(`${question} ${layoutKey}`)
+  const spoken = useSpokenText(language, [
+    questionText(question, 'title'),
+    questionText(question, 'hint'),
+  ])
+  const tappedTooSoon = useTapGuard(`${question} ${layoutKey} ${spoken.available}`)
   const headingId = `question-${question}`
 
   return (
@@ -35,12 +43,13 @@ export function QuestionScreen({
       </p>
       <div className="mt-1 flex min-h-24 items-center gap-4">
         <QuestionPicture question={question} className="h-20 w-20" />
-        <div aria-live="polite">
+        <div aria-live="polite" className="grow">
           <h1 id={headingId} className="text-2xl leading-tight font-bold">
             {t(questionText(question, 'title'))}
           </h1>
           <p className="mt-1 text-lg leading-snug">{t(questionText(question, 'hint'))}</p>
         </div>
+        <AudioButton t={t} spoken={spoken} />
       </div>
       <div className="mt-2 grid gap-2">
         {VALUES.map((value) => {

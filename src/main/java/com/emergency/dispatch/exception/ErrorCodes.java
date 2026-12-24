@@ -13,6 +13,7 @@ public final class ErrorCodes {
     public static final String MEET_BLOCKED = "MEET_BLOCKED";
     public static final String NO_LOCATION = "NO_LOCATION";
     public static final String NOTICE_OUTDATED = "NOTICE_OUTDATED";
+    public static final String SMS_NOT_UNDERSTOOD = "SMS_NOT_UNDERSTOOD";
 
     private ErrorCodes() {
     }

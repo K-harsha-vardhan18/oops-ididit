@@ -8,6 +8,7 @@ import type {
   RaiseIncidentRequest,
   SmsView,
 } from '../types/incident'
+import type { InboundSmsRequest, InboundSmsResult } from '../types/sms'
 
 export interface SeenRequest {
   answerIds: number[]
@@ -56,4 +57,7 @@ export const dispatcherApi = {
       .post<IncidentDetail>(incident(id, '/complete'))
       .then((r) => r.data),
   sms: () => apiClient.get<SmsView[]>('/dispatcher/sms').then((r) => r.data),
+  /** MOCK: hands a simulated incoming message to the server. */
+  receiveSms: (data: InboundSmsRequest) =>
+    apiClient.post<InboundSmsResult>('/mock/sms/inbound', data).then((r) => r.data),
 }

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { dispatcherApi } from '../../api/dispatcher'
 import { ConnectionNote } from '../../components/dispatcher/ConnectionNote'
 import { ConsoleTabs } from '../../components/dispatcher/ConsoleTabs'
+import { InboundSmsForm } from '../../components/dispatcher/InboundSmsForm'
 import { PinGate } from '../../components/dispatcher/PinGate'
 import { Layout } from '../../components/Layout'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
@@ -15,7 +16,10 @@ export function SmsOutboxPage() {
     <Layout wide title="Text messages" mock="no message is really sent or received">
       <PinGate>
         <ConsoleTabs />
-        <Messages />
+        <div className="grid gap-5">
+          <InboundSmsForm />
+          <Messages />
+        </div>
       </PinGate>
     </Layout>
   )

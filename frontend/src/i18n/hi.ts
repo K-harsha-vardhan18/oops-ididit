@@ -124,4 +124,10 @@ export const hi: Record<MessageKey, string> = {
   // Poor network (step Q2)
   'offline.saved': 'इस फ़ोन में सेव है। नेटवर्क आने पर भेज दिया जाएगा।',
   'offline.sendSms': 'इसकी जगह SMS से भेजें',
+  'offline.smsDemo':
+    'सिर्फ़ डेमो: {number} एक बनावटी नंबर है। यह मैसेज अपने-आप किसी को नहीं मिलता।',
+
+  // Recordings (step Q2)
+  'audio.play': 'सुनें',
+  'audio.stop': 'आवाज़ बंद करें',
 }

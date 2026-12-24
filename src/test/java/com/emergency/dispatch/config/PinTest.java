@@ -38,7 +38,8 @@ class PinTest extends IncidentTestBase {
             "PUT /api/assignments/1/reject", "PUT /api/assignments/1/complete",
             "GET /api/volunteers", "POST /api/volunteers", "GET /api/volunteers/1", "PUT /api/volunteers/1",
             "DELETE /api/volunteers/1",
-            "GET /api/hubs", "POST /api/hubs", "GET /api/hubs/1", "PUT /api/hubs/1", "DELETE /api/hubs/1");
+            "GET /api/hubs", "POST /api/hubs", "GET /api/hubs/1", "PUT /api/hubs/1", "DELETE /api/hubs/1",
+            "POST /api/mock/sms/inbound");
 
     @Test
     void everyProtectedPathNeedsTheRightPin() throws Exception {

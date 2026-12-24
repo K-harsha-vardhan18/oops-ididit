@@ -10,18 +10,22 @@ import { NoticePanel } from '../../components/phone/NoticePanel'
 import { ActionError, PageStatus } from '../../components/phone/PageStatus'
 import { PhonePage } from '../../components/phone/PhonePage'
 import { QuestionScreen } from '../../components/phone/QuestionScreen'
+import { SmsFallback } from '../../components/phone/SmsFallback'
 import { useAnswerSender } from '../../hooks/useAnswerSender'
+import { useKeepLink } from '../../hooks/useKeepLink'
 import { useLinkView } from '../../hooks/useLinkView'
 import { useReporterLanguage } from '../../hooks/useReporterLanguage'
 import type { MessageKey } from '../../i18n'
 import {
   QUESTIONS,
+  type GeoPoint,
   type QuestionKey,
   type VolunteerSearchState,
 } from '../../types/incident'
 import { newestAnswer } from '../../utils/answers'
 import { errorText } from '../../utils/errorText'
 import { translator } from '../../utils/language'
+import { smsMessage } from '../../utils/smsMessage'
 
 const VOLUNTEER_TEXT: Record<VolunteerSearchState, MessageKey> = {
   WAITING_FOR_LOCATION: 'reporter.volunteer.waitingForLocation',
@@ -41,7 +45,10 @@ export function ReporterPage() {
     send: (answer) => send(() => reporterApi.answer(token, answer)),
     clockOffset: link.clockOffset,
     connectedAt: link.dataUpdatedAt,
+    unsent: link.unsent,
   })
+  const closed = view?.status === 'COMPLETED' || view?.status === 'CANCELLED'
+  useKeepLink({ token, link, pending: answers.pending, closed })
 
   const [language, changeLanguage] = useReporterLanguage(
     view?.language,
@@ -52,6 +59,8 @@ export function ReporterPage() {
 
   const [chosenStep, setChosenStep] = useState<Step | null>(null)
   const [locationSkipped, setLocationSkipped] = useState(false)
+  /** Chosen here, but not (yet) known to the server. */
+  const [unsentLocation, setUnsentLocation] = useState<GeoPoint | null>(null)
 
   /** Shows a step, or the next open one, from the top of the page. */
   function goTo(step: Step | null) {
@@ -67,7 +76,6 @@ export function ReporterPage() {
     )
   }
 
-  const closed = view.status === 'COMPLETED' || view.status === 'CANCELLED'
   const valueOf = (question: QuestionKey) =>
     answers.pending[question]?.value ??
     newestAnswer(view.answers, question, 'REPORTER')?.value ??
@@ -85,6 +93,7 @@ export function ReporterPage() {
       {view.status !== 'COMPLETED' && (
         <NoticePanel
           t={t}
+          language={language}
           party="REPORTER"
           notice={view.notice}
           unreachable={link.unreachable}
@@ -102,13 +111,17 @@ export function ReporterPage() {
           {step === 'LOCATION' && (
             <LocationStep
               t={t}
-              saved={view.location}
+              saved={unsentLocation ?? view.location}
               sending={action.isPending}
-              onLocation={(location) =>
+              onLocation={(location) => {
+                setUnsentLocation(location)
                 action.mutate(() => reporterApi.setLocation(token, location), {
-                  onSuccess: () => goTo(null),
+                  onSuccess: () => {
+                    setUnsentLocation(null)
+                    goTo(null)
+                  },
                 })
-              }
+              }}
               onSkip={() => {
                 setLocationSkipped(true)
                 goTo(null)
@@ -123,6 +136,7 @@ export function ReporterPage() {
           {step !== 'LOCATION' && step !== 'DONE' && (
             <QuestionScreen
               t={t}
+              language={language}
               question={step}
               selected={valueOf(step)}
               layoutKey={view.notice?.id ?? 0}
@@ -133,6 +147,11 @@ export function ReporterPage() {
             />
           )}
 
+          <SmsFallback
+            t={t}
+            pending={answers.pending}
+            message={smsMessage(token, unsentLocation ?? view.location, valueOf)}
+          />
           <AnswerList
             t={t}
             source="REPORTER"

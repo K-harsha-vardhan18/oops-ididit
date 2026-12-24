@@ -12,7 +12,7 @@ export const PIN_HEADER = 'X-Dispatcher-Pin'
 export const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API === 'true'
 
 // Only these paths need the PIN. It is never sent with the public link pages.
-const PIN_PATHS = /^\/(dispatcher|requests|assignments|volunteers|hubs)(\/|$)/
+const PIN_PATHS = /^\/(dispatcher|requests|assignments|volunteers|hubs|mock)(\/|$)/
 
 export const apiClient = axios.create({
   baseURL,
