@@ -2,7 +2,7 @@
 
 A proof of concept for the Road Safety Hackathon 2027. It is a prototype for a demo, not a real emergency service. In an emergency in India, call 112.
 
-**Status, 25 December 2026:** the parts are still being joined together, and the simulator has not run. TODO (lead): update this line when both are done.
+**Status, 25 December 2026:** the whole demo works on one computer, and the simulator has run. Nothing has been tested in the field or on a real phone. Items marked TODO are for the team.
 
 ## 1. Theme and problem
 
@@ -16,7 +16,7 @@ After a crash on a rural road, the injured person waits while an ambulance drive
 
 **Who this is for:** people hurt on rural roads and highways where the ambulance has a long way to come.
 
-**The claim we are testing:** a nearby volunteer can reach the victim before the ambulance and, when a dispatcher approves it, drive the victim to meet the ambulance on the way. This may shorten the time until a paramedic starts care. It is unproven. Section 6 will report what our simulator shows, including if there is no gain.
+**The claim we are testing:** a nearby volunteer can reach the victim before the ambulance and, when a dispatcher approves it, drive the victim to meet the ambulance on the way. This may shorten the time until a paramedic starts care. It is unproven. In our simulator, a volunteer often arrived first, but meeting the ambulance made little difference for a typical crash. Section 6 has the numbers.
 
 **Field interview:** TODO (team): who was interviewed, when, where, and what they said, with their permission.
 
@@ -59,6 +59,8 @@ The normal ambulance response never waits for a volunteer.
 - If the victim is trapped, or nobody has answered that question, Meet is disabled.
 - A neck or spine injury is always assumed possible, and the dispatcher is told so.
 - If contact is lost before a Meet instruction arrives, the page shows: "Do not move them. Call 112."
+- If something changes after Meet was sent, such as the victim turning out to be trapped, the dispatcher gets a red alert.
+- **Open question for the review:** when the reporter and the volunteer disagree, the volunteer's newest answer counts, even if the reporter answers later. The dispatcher gets an alert, but Meet is not blocked.
 
 ### What already exists, and what this adds
 
@@ -133,11 +135,14 @@ Volunteers are ordered like this: first those who can transport a victim and wou
 
 | Part | Where | What it does |
 |---|---|---|
+| Simulator | `src/main/java/com/emergency/dispatch/sim/` | Runs the calculation on made-up crashes and writes `results/` |
 | Pages | `frontend/src/pages/` | Reporter, volunteer, ambulance, dispatcher and admin screens. They ask the server for news every 2 seconds |
 | Wording | `frontend/src/i18n/` | One file per language. **The Hindi text is unverified**: no fluent speaker on the team has checked it yet |
 | Server | `src/main/java/com/emergency/dispatch/` | Incidents, offers, answers and instructions |
 | Routing | `src/main/java/com/emergency/dispatch/routing/` | Road travel times and the Wait, Meet and Direct comparison |
 | Map data | `data/map/` | Roads, hospitals and made-up ambulance bases |
+
+The phone pages also work on a poor network. A link that was opened once opens again without a connection, and answers wait on the phone until they can be sent. The page also offers a ready-written text message, which is a mock.
 
 Each reporter, volunteer and ambulance link holds a long random token and opens only its own incident. Lists and admin pages need the dispatcher PIN. Every endpoint, status and rule is in [docs/INTERFACES.md](docs/INTERFACES.md).
 
@@ -158,37 +163,35 @@ The team started from its own earlier project, saved at git tag `pre-hackathon`.
 | Analytics | Apache Superset dashboard | Removed |
 | Evidence | None | Simulator |
 
-Test results and known gaps from before the work are in [docs/BASELINE.md](docs/BASELINE.md). TODO (lead): after integration, check that every item in the right-hand column was finished.
+Test results and known gaps from before the work are in [docs/BASELINE.md](docs/BASELINE.md).
 
 ## 4. Setup and run
 
-TODO (lead): replace this draft with the final one-command way to run the app, tested on a clean copy.
-
-**You need:** Java 21 or newer, and Node.js 20 or newer with npm. The first run also needs the internet to download libraries. There is no database to install.
+**You need:** Java 21 or newer, as a JDK ([adoptium.net](https://adoptium.net)). Tested on Windows with Java 21 and 24. Nothing else has to be installed.
 
 ```
 git clone https://github.com/K-harsha-vardhan18/oops-ididit.git
 cd oops-ididit
 ```
 
-**1. Start the server** from the project folder. It listens on http://localhost:8080.
+**Windows:**
 
 ```powershell
-.\mvnw.cmd spring-boot:run      # Windows
+.\scripts\run.cmd
 ```
+
+**Mac or Linux** (the script has not been tried on either yet):
+
 ```sh
-./mvnw spring-boot:run          # Mac or Linux
+sh scripts/run.sh
 ```
 
-**2. Start the pages** in a second terminal, then open http://localhost:5173.
+Wait for the line "Started VolunteerDispatchApplication", then open http://localhost:8080. The terminal shows the dispatcher PIN. Press Ctrl+C to stop.
 
-```
-cd frontend
-npm ci
-npm run dev
-```
-
-Data is kept in memory, so it is lost when the server stops. Made-up demo volunteers are added at every start.
+- The first run needs the internet to download libraries and Node.js. It took about 8 minutes on our laptop. Later starts take under 20 seconds.
+- If port 8080 is in use, add another one: `.\scripts\run.cmd 8090`.
+- Data is kept in memory, so it is lost when the app stops. Made-up demo volunteers are added at every start.
+- If the build log mentions `EEXIST` and `npm-cache`, npm's shared folder on that computer is damaged. Set `npm_config_cache` to a new, empty folder and run the script again.
 
 ### Settings
 
@@ -197,20 +200,23 @@ All are optional environment variables.
 | Name | Meaning |
 |---|---|
 | `DISPATCHER_PIN` | PIN for the dispatcher console and admin pages. If it is not set, the app makes one and prints it in the terminal |
-| `PUBLIC_BASE_URL` | Address used in simulated messages. Default `http://localhost:8080` |
+| `PUBLIC_BASE_URL` | Address used in simulated messages. The run script sets it to the address it prints |
+| `SERVER_PORT` | Port of the app. Default `8080` |
 | `SPRING_PROFILES_ACTIVE` | `postgres` uses PostgreSQL instead of H2. Create a database called `volunteer_dispatch`, and set `DB_USERNAME` and `DB_PASSWORD`. Not tested since the hackathon work began |
 | `VITE_USE_MOCK_API` | Set in `frontend/.env`. `true` makes the pages use made-up data without the server |
 
 ### Tests and builds
 
-| Task | Command |
+| Task | Command (Windows) |
 |---|---|
 | Server tests | `.\mvnw.cmd test` |
-| One test class | `.\mvnw.cmd test -Dtest=DispatchServiceTest` |
-| Server package | `.\mvnw.cmd clean package`, then `java -jar target\volunteer-dispatch-1.0.0-SNAPSHOT.jar` |
-| Page build | `npm run build` in `frontend`. Output goes to `frontend/dist/` |
+| One test class | `.\mvnw.cmd test "-Dtest=DispatchServiceTest"` |
+| Simulator | `.\mvnw.cmd -q spring-boot:run "-Dspring-boot.run.main-class=com.emergency.dispatch.sim.Simulator"` |
+| Whole app as one file | `.\mvnw.cmd clean package` |
+| Submission ZIP | `powershell -ExecutionPolicy Bypass -File scripts\make-zip.ps1` |
+| Work on the pages | `.\mvnw.cmd spring-boot:run`, then `npm ci` and `npm run dev` in `frontend` (needs Node.js 20 or newer), and open http://localhost:5173 |
 
-On Mac or Linux, use `./mvnw` and `/` in paths. Test reports are written to `target/surefire-reports/`.
+On Mac or Linux, use `./mvnw` and `sh scripts/make-zip.sh`. Test reports are written to `target/surefire-reports/`.
 
 To follow the demo, or to test on a phone, see [docs/DEMO.md](docs/DEMO.md).
 
@@ -221,10 +227,10 @@ To follow the demo, or to test on a phone, see [docs/DEMO.md](docs/DEMO.md).
 | Data | Source | Licence |
 |---|---|---|
 | Roads and hospitals around Rairakhol, Odisha, including part of NH55 | © OpenStreetMap contributors | [Open Database License (ODbL)](https://www.openstreetmap.org/copyright) |
-| Online map images behind the roads, when there is internet | OpenStreetMap | Credit shown on the map |
+| Online map images behind the roads, when there is internet | OpenStreetMap, under its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) | Credit shown on the map |
 | Volunteers, phone numbers, ambulance bases | Made up for the demo | – |
 
-TODO (lead), from the map step: download date, number of roads and junctions, kilometres of road, number of hospitals, and what was removed.
+The roads were downloaded on 25 December 2026: 909 junctions and road ends, 1,081 stretches and 759 km of road. Tracks and paths were left out, and so were roads that do not connect to the rest inside the area. There are 6 hospitals, 8 place names and 3 made-up ambulance bases, each beside a government hospital near NH55. Details are in [data/map/README.md](data/map/README.md).
 
 OpenStreetMap may miss roads or hospitals, and does not say which hospitals can treat serious injuries. The script and its output are in `data/map/`.
 
@@ -240,9 +246,13 @@ These numbers are our guesses, **not measurements**. The results depend on them.
 | Loading the victim | 3 minutes |
 | Moving the victim to the ambulance | 3 minutes |
 | Smallest gain worth suggesting Meet | 5 minutes |
-| Driving speeds by type of road | `src/main/resources/travel-speeds.yml`. TODO (lead): copy the final values here |
+| Time for a volunteer to answer an offer | 30 seconds |
+| Volunteer's speed on trunk, primary and secondary roads | 50, 45 and 40 km/h |
+| Volunteer's speed on tertiary, unclassified and residential roads | 35, 25 and 20 km/h |
+| Ambulance's speed | 1.1 times the volunteer's |
+| Straight line between a place and the nearest road | 10 km/h |
 
-The first six are in `src/main/resources/application.yml`.
+The delays are in `src/main/resources/application.yml` and the speeds in `src/main/resources/travel-speeds.yml`. The simulator adds its own assumptions, such as half of all volunteers saying yes. They are listed in [results/summary.md](results/summary.md).
 
 ### Libraries
 
@@ -251,10 +261,13 @@ Licences were read from the installed packages or the project's own files. Each 
 | Library | Used for | Licence |
 |---|---|---|
 | [Spring Boot](https://github.com/spring-projects/spring-boot) 3.4.1 | Server | Apache 2.0 |
+| [Hibernate ORM](https://hibernate.org/orm/) 6.6.4 | Database access | LGPL 2.1 or later |
 | [H2](https://h2database.com/html/license.html) 2.3.232 | Database inside the app | MPL 2.0 or EPL 1.0 |
 | [PostgreSQL JDBC driver](https://jdbc.postgresql.org/license/) 42.7.4 | Optional database | BSD 2-Clause |
 | [Lombok](https://projectlombok.org/LICENSE) 1.18.38 | Less repeated Java code | MIT |
 | [Maven Wrapper](https://github.com/apache/maven-wrapper) 3.3.2 | Builds the server without installing Maven | Apache 2.0 |
+| [frontend-maven-plugin](https://github.com/eirslett/frontend-maven-plugin) 2.0.2 | Builds the pages as part of the server build | Apache 2.0 |
+| [Node.js](https://nodejs.org) 22.24.0 | Downloaded to build the pages; not part of the app | MIT |
 | JUnit 5.11.4, Mockito 5.14.2 | Tests | EPL 2.0, MIT |
 | [React](https://github.com/facebook/react) 19 | Pages | MIT |
 | [React Router](https://github.com/remix-run/react-router) 7 | Page addresses | MIT |
@@ -266,7 +279,7 @@ Licences were read from the installed packages or the project's own files. Each 
 | [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) 4 | Styling | MIT |
 | [TypeScript](https://github.com/microsoft/TypeScript) 6, [oxlint](https://github.com/oxc-project/oxc) 1 | Checking the page code | Apache 2.0, MIT |
 
-The Hippocratic License adds human-rights conditions to the permission to use react-leaflet, so it is not a standard open-source licence.
+The Hippocratic License adds human-rights conditions to the permission to use react-leaflet, so it is not a standard open-source licence. The licence texts of the libraries inside the pages are in [`frontend/public/third-party-licences.txt`](frontend/public/third-party-licences.txt), which the app also shows.
 
 Licence for this project's own code: TODO (team).
 
@@ -292,25 +305,77 @@ All opened on 25 December 2026.
 
 ## 6. Results
 
-TODO (lead): open with one sentence giving the main claim and its number, from the committed simulator run, marked as simulated. If there is no gain, say that.
+**In our simulation of 2,000 made-up crashes, sending a volunteer brought the first helper after 10.6 minutes instead of 21.6 (median), but meeting the ambulance changed little for a typical crash: the median time to a paramedic went from 21.6 to 20.9 minutes.**
 
-- **Simulated results:** TODO. The simulator has not run yet.
-- **Test conditions:** TODO.
-- **Automated tests:** TODO, from the final run.
+These numbers are simulated, not measured. Meet was suggested in only 11.3% of the crashes. Where it was suggested, a paramedic reached the victim 7.8 minutes sooner (median).
+
+### Simulated results
+
+2,000 crashes, 75 volunteers in the area, no extra ambulance delay. This was chosen as the main result before the first run.
+
+| Minutes after the report | First helper, median | First helper, 90th pct. | Paramedic, median | Paramedic, 90th pct. | Hospital, median | Hospital, 90th pct. |
+|---|---:|---:|---:|---:|---:|---:|
+| Wait | 10.6 | 25.4 | 21.6 | 39.4 | 39.9 | 71.1 |
+| Meet, where suggested; otherwise Wait | 10.6 | 25.4 | 20.9 | 37.0 | 37.9 | 66.3 |
+| Direct (comparison only) | 10.8 | 25.9 | 26.5 | 52.9 | 34.2 | 64.1 |
+| Ambulance alone, no volunteer | 21.6 | 39.4 | 21.6 | 39.4 | 39.9 | 71.1 |
+
+"90th pct." means that 9 in 10 crashes are at or below this number. In Direct, the paramedic time is the arrival at hospital.
+
+![Simulated minutes to first helper, paramedic contact and hospital](results/chart.svg)
+
+| What happened | Share of crashes |
+|---|---:|
+| Meet was suggested | 11.3% |
+| Meet was no better than Wait | 39.5% |
+| A volunteer would arrive first, but may not drive a victim | 33.0% |
+| No volunteer could help | 16.3% |
+
+**What this means**
+
+- **The gain in first help comes from sending any volunteer, not from Meet.**
+- **Direct usually reached a hospital sooner than Meet.** This was so in 96.9% of the crashes where Meet was suggested, and in a third of them it was sooner than Meet reached a paramedic. One likely reason is that all our made-up ambulance bases are beside hospitals. We did not test others. What Direct does not give is a paramedic on the way, and the simulation cannot say which matters more for a victim.
+- **Meet helps more when the ambulance is late.** With 20 minutes of extra delay it was suggested in 54.4% of crashes, and the median time to a paramedic went from 41.6 to 34.6 minutes.
+- **Meet cannot look worse than Wait here,** because it is counted only when the calculation says it is better, and every simulated drive takes exactly the calculated time. Real drives will not.
+
+### Conditions
+
+- One area of 759 km of mapped roads around Rairakhol, Odisha. Crash points are spread evenly along the roads, not by where crashes really happen.
+- Random volunteer positions. A quarter may drive a victim, and each says yes half of the time.
+- Every ambulance is free and at its base.
+- Allowing vehicles to cross NH55 at every junction, or lowering all speeds by 20%, changed the share of crashes with Meet to 11.4% and 14.7%.
+
+All 9 scenarios and every assumption are in [results/summary.md](results/summary.md). A second run gives identical files. The command is in section 4.
+
+### Tests
+
+- **Automated:** 170 server tests pass (25 December 2026). They cover offers that expire, are rejected or are accepted twice, the rules for Meet, private links and the PIN, the routing on a small map worked out by hand, and the demo scenario on the real map. The pages have no automated tests in this repository.
+- **By hand and by script, on one Windows laptop:** the full demo in Chrome with several windows, reloading without a network, and restarting the server.
+- **Submission ZIP:** unpacked into a new folder and started with one command, with only Java available to it.
 - **Timings from people trying the four questions:** TODO (team), real timings only.
 
 ### Where it fails or has not been tested
 
-TODO (lead): complete this list from the simulator and the review.
+**In a real emergency**
 
-- No phone signal at the crash.
-- No volunteer nearby, or none who answers.
-- The victim is trapped or may have a spine injury.
-- Night, rain and fog: not tested.
-- Driving speeds and delays are assumed.
-- OpenStreetMap may have gaps.
-- No real connection to 108 or 112.
-- Helpers may be untrained, or their checks may be wrong.
+- **No phone signal:** the pages keep working once opened, but nothing reaches the dispatcher. A link that was never opened does not load.
+- **No volunteer nearby, or none who answers:** the victim waits for the ambulance as today.
+- **The victim is trapped or may have a spine injury:** Meet is disabled for a trapped victim. A spine injury cannot be ruled out with four questions, and moving the person could make it worse.
+- **Untrained helpers, or helpers whose checks were wrong.** Verification is a tick box here. Nothing is really checked.
+- **Night, rain and fog:** not tested.
+- **No real connection to 108 or 112.** Ambulances do not report their position, so the app assumes that the ambulance heads for the meeting point from the start. In 4 of the 225 simulated crashes with Meet, it would already have passed or missed that point.
+
+**In the data**
+
+- Driving speeds and delays are guesses.
+- OpenStreetMap may miss roads and hospitals. It shows few places to cross NH55, which causes long detours. Hospitals and bases outside the area are ignored.
+
+**In the prototype**
+
+- Not tested on a real phone, with real GPS, on Mac or Linux, or with PostgreSQL.
+- If every volunteer lets the offer run out, they are not asked again until some volunteer becomes free.
+- Wrong PINs can be tried without limit.
+- The Hindi text has not been checked by a fluent speaker, and there are no recordings yet.
 - Everything is simulated. Nothing has been tested in the field.
 
 ## 7. Demo and pitch links

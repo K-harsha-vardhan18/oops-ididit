@@ -17,10 +17,10 @@ A draft for a 2-minute video: 20 seconds on the problem, 70 on the product, 30 o
 
    ```powershell
    $env:DISPATCHER_PIN = "<choose-a-pin>"
-   .\mvnw.cmd spring-boot:run
+   .\scripts\run.cmd
    ```
 
-   Start the pages as described in section 4 of `README.md`. **CHECK:** the final one-command way to run the app, and its address. The addresses below use `http://localhost:8080`, which is also what the simulated messages use. With the development server the address is `http://localhost:5173`; set `PUBLIC_BASE_URL` to match.
+   Wait for "Started VolunteerDispatchApplication", then use Chrome or Edge at `http://localhost:8080`. Do this well before filming: the first run downloads libraries and can take several minutes.
 
 2. Open four separate browser windows and put them side by side:
 
@@ -78,7 +78,6 @@ The phone check is only said in the video. Do not place a call.
 
 - That creating the incident and its two simulated messages takes no longer than the script allows. Pages refresh every 2 seconds.
 - The Hindi text. Switching works in the middle of the questions, but no fluent speaker has checked the wording. TODO: get it checked before filming.
-- That everything in the video runs from this repository.
 
 If time is short, cut the Hindi switch first, then the volunteer's re-check. Do not cut "Do not move them", the voice check or the confirm step.
 
@@ -86,9 +85,11 @@ If time is short, cut the Hindi switch first, then the volunteer's re-check. Do 
 
 | Time | On screen | Say |
 |---|---|---|
-| 1:30 | Chart from `results/` | TODO: from the committed simulator run. Say "simulated", the number of crash points, and the main result, even if there is no gain |
-| 1:42 | Table of limits | TODO: from the committed simulator run: how often Meet was suggested, how often nobody could help, and how often Meet was no better |
+| 1:30 | Chart from `results/` | "In 2,000 simulated crashes, a typical first helper came after 11 minutes instead of 22. Meeting the ambulance was suggested in only 11 percent." |
+| 1:42 | The table "What happened" from section 6 of `README.md` | "There, a paramedic was reached about 8 minutes sooner. For a typical crash it changed little, and driving straight to hospital was usually faster." |
 | 1:50 | The pilot plan in one line | "These are simulated results, not a field test. No doctor or paramedic has validated the questions and rules. The next step would be medical review, then one highway stretch in one district." |
+
+The numbers come from [results/summary.md](../results/summary.md). Do not round them in our favour, and do not leave out the weak result: a judge will find it in the README.
 
 If a doctor or paramedic reviews the rules before filming, only a team member may change that line.
 
@@ -106,9 +107,11 @@ Not for the video, but useful if a judge asks.
 | Tap **Victim is worse** | Alert for the dispatcher |
 | Change the location after Meet was sent | Everyone goes back to "do not move them" and must tap **Got it** again |
 | Stop the server while the reporter page is open and no Meet was sent | "Do not move them. Call 112." |
+| Reload the reporter or volunteer page while the server is stopped | The page still opens, and answers wait until the server is back. Restarting the app clears all data, so the old link then says that it does not work |
+| Answer "trapped: Yes" as the volunteer after Meet was sent | A red alert for the dispatcher |
 | Open `/dispatcher` without the PIN | No incident data |
 
-The server's part of each row has an automated test. There are no automated tests of the pages. The page texts, and stopping the server, were tried by hand on 25 December 2026.
+Apart from the reload, the server's part of each row has an automated test. There are no automated tests of the pages. The page texts, and stopping the server, were tried by hand on 25 December 2026.
 
 ## Testing on a real phone
 
@@ -136,10 +139,10 @@ Steps:
    ```powershell
    $env:DISPATCHER_PIN = "<a long PIN>"
    $env:PUBLIC_BASE_URL = "https://<your-address>.trycloudflare.com"
-   .\mvnw.cmd spring-boot:run
+   .\scripts\run.cmd
    ```
 
 3. On the phone, open the `https://` address. Use the simulated messages on the laptop to get the reporter, volunteer and ambulance links.
 4. When finished, press Ctrl+C in the tunnel's terminal, then stop the app.
 
-**CHECK:** these steps have not been tried. They need the packaged app, where port 8080 also serves the pages. The development server on port 5173 refuses unknown addresses by default, so a tunnel to it will not work without a change to `frontend/vite.config.ts`.
+**CHECK:** these steps have not been tried.
