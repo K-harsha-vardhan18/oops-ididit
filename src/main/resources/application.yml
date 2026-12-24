@@ -1,6 +1,8 @@
 spring:
   application:
     name: volunteer-dispatch
+  config:
+    import: classpath:travel-speeds.yml
 
   # Embedded H2 database, held in memory: nothing to install, and every start is clean.
   # To use PostgreSQL instead, run with the "postgres" profile (application-postgres.yml).
@@ -16,3 +18,22 @@ spring:
 
 server:
   port: 8080
+
+dispatch:
+  # Dispatcher console PIN. Leave unset to get a random one, printed in the terminal at startup.
+  pin: ${DISPATCHER_PIN:}
+  # Put in front of links in simulated messages. Set it when testing on a phone through a tunnel.
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  offer-timeout: 30s
+  offer-check-interval: 1s
+  ack-timeout: 30s
+  demo-data:
+    enabled: true
+  # ASSUMPTIONS, in minutes. Not measured.
+  timings:
+    dispatch-delay: 3
+    volunteer-response-delay: 2
+    decision-delay: 2
+    loading: 3
+    transfer: 3
+    min-contact-gain: 5

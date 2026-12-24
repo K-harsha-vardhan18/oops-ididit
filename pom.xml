@@ -58,6 +58,20 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!-- Same as Spring Boot's default, repeated because the map data below replaces it. -->
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Committed OpenStreetMap extract, available in the app as classpath:map/ -->
+            <resource>
+                <directory>data/map</directory>
+                <targetPath>map</targetPath>
+                <includes>
+                    <include>*.json</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

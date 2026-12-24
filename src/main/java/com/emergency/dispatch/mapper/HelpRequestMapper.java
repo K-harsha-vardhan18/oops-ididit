@@ -28,8 +28,8 @@ public class HelpRequestMapper {
                 .urgency(helpRequest.getUrgency())
                 .latitude(helpRequest.getLatitude())
                 .longitude(helpRequest.getLongitude())
-                .hubId(helpRequest.getHub().getId())
-                .hubName(helpRequest.getHub().getName())
+                .hubId(helpRequest.getHub() == null ? null : helpRequest.getHub().getId())
+                .hubName(helpRequest.getHub() == null ? null : helpRequest.getHub().getName())
                 .status(helpRequest.getStatus())
                 .createdAt(helpRequest.getCreatedAt())
                 .build();

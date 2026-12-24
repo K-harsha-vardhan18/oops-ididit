@@ -1,0 +1,15 @@
+# Driving speeds in km/h by OpenStreetMap road class.
+# These are ASSUMPTIONS for a daytime drive in dry weather. They are not measured.
+# Owned by P2 (map and routing).
+travel:
+  speeds:
+    trunk: 50
+    primary: 45
+    secondary: 40
+    tertiary: 35
+    unclassified: 25
+    residential: 20
+  # Multiplies the speeds above. A faster ambulance makes Wait look better, so this is the cautious choice.
+  vehicle-factor:
+    volunteer: 1.0
+    ambulance: 1.1

@@ -1,7 +1,9 @@
 import axios from 'axios'
 import type { ApiError } from '../types'
 
-const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api'
+// Same address as the page, so links also work through a phone tunnel.
+// In development, Vite passes /api on to the backend (vite.config.ts).
+const baseURL = '/api'
 
 export const apiClient = axios.create({
   baseURL,

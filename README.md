@@ -112,7 +112,7 @@ The app runs at **http://localhost:5173**.
 
 | Variable | Description |
 |----------|-------------|
-| `VITE_API_URL` | Backend API base URL |
+| `VITE_USE_MOCK_API` | `true` makes the pages use made-up data instead of the backend |
 
 ## API reference
 

@@ -25,7 +25,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException ex, HttpServletRequest request) {
-        return buildResponse(ex.getStatus(), ex.getMessage(), request.getRequestURI(), null);
+        return buildResponse(ex.getStatus(), ex.getMessage(), request.getRequestURI(), null, ex.getCode());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -76,6 +76,15 @@ public class GlobalExceptionHandler {
             String message,
             String path,
             List<ErrorResponse.FieldViolation> violations) {
+        return buildResponse(status, message, path, violations, null);
+    }
+
+    private ResponseEntity<ErrorResponse> buildResponse(
+            HttpStatus status,
+            String message,
+            String path,
+            List<ErrorResponse.FieldViolation> violations,
+            String code) {
 
         ErrorResponse body = ErrorResponse.builder()
                 .timestamp(Instant.now())
@@ -83,6 +92,7 @@ public class GlobalExceptionHandler {
                 .error(status.getReasonPhrase())
                 .message(message)
                 .path(path)
+                .code(code)
                 .violations(violations)
                 .build();
 

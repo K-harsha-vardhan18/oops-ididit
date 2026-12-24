@@ -1,0 +1,263 @@
+# Interfaces
+
+What each part of the app promises the others. Only the lead changes this file. If something here is wrong or missing, stop that part and tell the lead.
+
+The Java records in `dto/incident/` and `routing/`, and the TypeScript types in `frontend/src/types/incident.ts`, are the exact field lists. This file explains what they mean and who may use them.
+
+## 1. Words
+
+| Word | Meaning | In code |
+|---|---|---|
+| Incident | One crash | `HelpRequest` |
+| Offer | One volunteer being asked to help with one incident | `Assignment` |
+| Notice | Something everyone on an incident must read and acknowledge | `IncidentNotice` |
+| Party | Reporter, volunteer or ambulance | `PartyRole` |
+| Node | A road junction in the map data | `MeetingPoint.nodeId` |
+
+## 2. Data model
+
+**Volunteer**: added `latitude`, `longitude`, `tier`, `verified`, `language`, and what a person checked by hand (`phoneChecked`, `certificateChecked`, `licenceChecked`, `vehicleChecked`). A volunteer with no position never gets an offer.
+
+**HelpRequest** (incident): `latitude`, `longitude` and `hub` may be empty until a location is shared. Added `reporterToken`, `ambulanceToken`, `source`, `reporterPhone`, `reporterLanguage`, `ambulanceBaseId`, `victimWorseAt`, `victimWorseSeenAt`, `closedAt`, `cancelReason`. New incidents use `requestType` MEDICAL and `urgency` CRITICAL.
+
+| Incident status | Meaning |
+|---|---|
+| `CREATED` | Waiting for a location, or an offer is waiting for an answer |
+| `UNASSIGNED` | Nobody has accepted. Retried when a volunteer becomes available |
+| `ASSIGNED` | A volunteer accepted |
+| `COMPLETED`, `CANCELLED` | Closed. Nothing more can change |
+
+**Assignment** (offer): added `token`, `expiresAt`, `acceptedAt`, `arrivedAt`, `closedAt`, `selfRequested`.
+
+| Offer status | Meaning |
+|---|---|
+| `ASSIGNED` | Offered, waiting for an answer |
+| `ACCEPTED` | The volunteer is helping |
+| `REJECTED`, `EXPIRED`, `CANCELLED`, `COMPLETED` | Closed |
+
+**IncidentAnswer**: one row per tap, never changed. **IncidentNotice** and **NoticeAck**: see section 5. **MockSms**: simulated messages.
+
+`HelpRequest`, `Assignment` and `Volunteer` have a `version` column, so two conflicting saves cannot both succeed.
+
+Tokens are 22 characters holding 128 random bits (`Tokens.newToken()`).
+
+## 3. Dispatch rules (P1)
+
+1. The search starts when the incident has a location.
+2. Candidates: `verified`, status `AVAILABLE`, has a position, no waiting or accepted offer, and not already asked about this incident. Hub and speciality are ignored.
+3. Order: transporters who can reach the crash before the ambulance, by driving time; then everyone else, by driving time. Volunteer arrival = `volunteerResponseDelay` + drive. Ambulance arrival = `dispatchDelay` + drive.
+4. One waiting offer per incident. `expiresAt` = now + `dispatch.offer-timeout`.
+5. A job runs every `dispatch.offer-check-interval`, marks late offers `EXPIRED` and offers to the next volunteer. Accepting also compares the time itself, so a late accept fails even if the job has not run.
+6. Accepting locks the incident row first. Exactly one of two simultaneous accepts succeeds; the other gets 409.
+7. If no candidate is left, the incident becomes `UNASSIGNED`.
+8. When a volunteer becomes available (finished, cancelled, or edited or created by an admin), retry `UNASSIGNED` incidents, oldest first. On a retry, volunteers whose offer `EXPIRED` may be asked again; those who rejected or cancelled may not.
+9. If the volunteer cancels, their offer becomes `CANCELLED`, the search restarts, and everyone gets a `notice.volunteerChanged` notice with instruction `STAY`.
+10. The ambulance base is the one with the shortest driving time to the crash. Choosing it never waits for a volunteer.
+11. Use the shared `Clock` bean, never `Instant.now()`, in services.
+
+## 4. Answers and safety rules (P1 enforces, P3 shows)
+
+- `worse`: REACTS or BREATHING answered `NO`; BLEEDING or TRAPPED answered `YES`; any `NOT_SURE`.
+- The answer that counts for each question is the volunteer's newest one. If the volunteer has not answered, it is the reporter's newest one.
+- `breathingAlert` is true when the breathing answer that counts is worse.
+- `spineInjuryAssumed` is always true.
+- "Dispatcher received" is shown only after the console has reported the answer as seen (`POST /seen`), not merely when the server saved it.
+
+`meetBlockers` (any one disables Meet, and the server refuses it):
+
+| Blocker | When |
+|---|---|
+| `INCIDENT_CLOSED` | The incident is completed or cancelled |
+| `NO_VOLUNTEER` | No accepted offer |
+| `NOT_TRANSPORTER` | The accepted volunteer is not a transporter |
+| `VOLUNTEER_NOT_ARRIVED` | The volunteer has not tapped "I have arrived" |
+| `TRAPPED` | The trapped answer that counts is worse |
+| `TRAPPED_NOT_ANSWERED` | Nobody has answered the trapped question |
+| `NO_MEETING_POINT` | The calculation found no meeting point |
+
+If Meet is not *suggested* but not *blocked*, the dispatcher may still send it. The console must show that it is not suggested, and why.
+
+## 5. Notices and acknowledgements
+
+- Creating an incident creates the first notice: `INSTRUCTION`, `STAY`, `notice.stay`.
+- A new notice replaces the old one, and every party must acknowledge again. The newest notice's `instruction` is the current one.
+- A party must acknowledge only if it is on the incident: the reporter and ambulance always, the volunteer after accepting.
+- A volunteer who accepts later must acknowledge the current notice. Their 30 seconds start at `acceptedAt`.
+- `overdue`: not acknowledged within `dispatch.ack-timeout`. The first `STAY` notice is never overdue for the reporter or ambulance, because nobody may have opened the link yet.
+- Acknowledging an older notice returns 409 `NOTICE_OUTDATED`.
+
+| Event | Kind | Instruction | `messageKey` |
+|---|---|---|---|
+| Incident created, or dispatcher sends Stay | `INSTRUCTION` | `STAY` | `notice.stay` |
+| Dispatcher sends Meet | `INSTRUCTION` | `MEET` | `notice.meet` |
+| Location changed | `INCIDENT_CHANGED` | `STAY` | `notice.locationChanged` |
+| Volunteer cancelled | `INCIDENT_CHANGED` | `STAY` | `notice.volunteerChanged` |
+| Incident cancelled | `CANCELLED` | `STAY` | `notice.cancelled` |
+
+A changed location or volunteer always goes back to `STAY`. The app never sends `MEET` by itself. If a trapped answer becomes worse after `MEET`, the console shows the alert and the dispatcher decides.
+
+Pages choose the wording for their own party: for `notice.meet` the reporter page shows `notice.meet.reporter` and the ambulance page `notice.meet.ambulance`; for `notice.stay` the ambulance page shows `notice.stay.ambulance`.
+
+## 6. Endpoints
+
+All paths start with `/api`. Bodies are JSON. Pages ask again every 2 seconds.
+
+Access: **open** = anyone; **token** = whoever has the link; **PIN** = header `X-Dispatcher-Pin`.
+
+### Open
+
+| Method and path | Request | Response |
+|---|---|---|
+| `POST /public/incidents` | `RaiseIncidentRequest` | 201 `IncidentLink` |
+| `GET /public/map` | – | `RoadMap` |
+
+### Reporter (token in the path)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /reporter/{token}` | – | `ReporterView` |
+| `PUT /reporter/{token}/location` | `LocationRequest` | `ReporterView` |
+| `PUT /reporter/{token}/language` | `LanguageRequest` | `ReporterView` |
+| `POST /reporter/{token}/answers` | `AnswerRequest` | `ReporterView` |
+| `POST /reporter/{token}/acks` | `AckRequest` | `ReporterView` |
+| `POST /reporter/{token}/help` | `HelpOfferRequest` | 202, no body |
+
+`/help` ("I can help") always returns 202, so it cannot be used to find out who is registered. If the number belongs to a verified, available volunteer and nobody has accepted yet, any waiting offer is cancelled and that volunteer gets an offer (`selfRequested`) by simulated SMS. Opening that link and accepting proves they hold the phone. Their tier still applies.
+
+### Volunteer (offer token in the path)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /volunteer/{token}` | – | `VolunteerView` |
+| `POST /volunteer/{token}/accept` | – | `VolunteerView` |
+| `POST /volunteer/{token}/reject` | – | `VolunteerView` |
+| `POST /volunteer/{token}/arrived` | – | `VolunteerView` |
+| `POST /volunteer/{token}/answers` | `AnswerRequest` | `VolunteerView` |
+| `POST /volunteer/{token}/worse` | – | `VolunteerView` |
+| `POST /volunteer/{token}/acks` | `AckRequest` | `VolunteerView` |
+| `POST /volunteer/{token}/cancel` | `CancelRequest` | `VolunteerView` |
+| `POST /volunteer/{token}/complete` | – | `VolunteerView` |
+
+Before accepting, the volunteer sees the driving time but not the exact place. After an offer closes, the page shows only its status: no location, answers or notice.
+
+### Ambulance (token in the path)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /ambulance/{token}` | – | `AmbulanceView` |
+| `POST /ambulance/{token}/acks` | `AckRequest` | `AmbulanceView` |
+
+### Dispatcher (PIN)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /dispatcher/session` | – | 204 if the PIN is right |
+| `GET /dispatcher/incidents` | – | `IncidentSummary[]`, newest first |
+| `POST /dispatcher/incidents` | `RaiseIncidentRequest` | 201 `IncidentDetail`; also "sends" the reporter link by simulated SMS if a phone number is given |
+| `GET /dispatcher/incidents/{id}` | – | `IncidentDetail` |
+| `PUT /dispatcher/incidents/{id}/location` | `LocationRequest` | `IncidentDetail` |
+| `POST /dispatcher/incidents/{id}/seen` | `SeenRequest` | `IncidentDetail` |
+| `GET /dispatcher/incidents/{id}/options` | – | `OptionsView` |
+| `POST /dispatcher/incidents/{id}/instructions` | `InstructionRequest` | `IncidentDetail` |
+| `POST /dispatcher/incidents/{id}/cancel` | `CancelRequest` | `IncidentDetail` |
+| `POST /dispatcher/incidents/{id}/complete` | – | `IncidentDetail` |
+| `GET /dispatcher/sms` | – | `SmsView[]`, newest first |
+
+`/options` uses the accepted volunteer. If nobody has accepted, it uses the volunteer with the waiting offer, or none.
+
+### Existing endpoints (PIN)
+
+Everything under `/requests`, `/assignments`, `/volunteers` and `/hubs` keeps its current behaviour but now needs the PIN, including single items, because their numbers are easy to guess.
+
+### Mock inbound SMS (open, built in Q2)
+
+`POST /mock/sms/inbound` with `{ "from": "0000000001", "body": "..." }`. The body carries the incident token, location and answers. Q2 defines the text format with the lead.
+
+## 7. Errors
+
+`ErrorResponse`: `timestamp`, `status`, `error`, `message`, `path`, `code`, `violations`. In Java: `new BusinessException(message, HttpStatus, code)`.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | – | Invalid request |
+| 400 | `CONFIRMATION_REQUIRED` | Meet without `confirmed` and `answersConfirmedByVoice` |
+| 401 | `PIN_REQUIRED` | PIN missing or wrong |
+| 404 | `LINK_NOT_FOUND` | Unknown token |
+| 409 | `OFFER_EXPIRED` | Accepting after `expiresAt` |
+| 409 | `OFFER_TAKEN` | Another volunteer has accepted |
+| 409 | `OFFER_CLOSED` | The offer was rejected, cancelled or completed, or the action needs an accepted offer |
+| 409 | `INCIDENT_CLOSED` | The incident is completed or cancelled |
+| 409 | `MEET_BLOCKED` | Any `meetBlockers` value applies |
+| 409 | `NO_LOCATION` | Options requested before a location is known |
+| 409 | `NOTICE_OUTDATED` | Acknowledging an old notice |
+| 501 | `NOT_IMPLEMENTED` | Stub from S1 |
+
+## 8. Java services
+
+In `routing/`. The interfaces and records belong to the lead; P2 writes the implementations and deletes the three stubs.
+
+- `TravelTimeService.route(from, to, vehicle)`: fastest route by road, or empty.
+- `MapDataService.roadMap()`: roads for drawing, hospitals and ambulance bases.
+- `RendezvousService.compare(input)`: Wait, Meet and Direct.
+
+All times are minutes after the crash was reported. With delays from `CareTimings`:
+
+- **Wait:** contact = `dispatchDelay` + ambulance drive to crash. Hospital = contact + `loading` + drive to hospital.
+- **Meet:** volunteer ready to leave = `volunteerResponseDelay` + drive to crash + `decisionDelay` + `loading`. For each junction on the route between the crash and the ambulance's start: contact = the later of (ready + volunteer drive to it) and (`dispatchDelay` + ambulance drive to it). Choose the earliest contact. Hospital = contact + `transfer` + ambulance drive to hospital. The crash itself is not a meeting point.
+- **Direct:** hospital = ready + volunteer drive to hospital. Contact equals hospital arrival.
+- **First helper:** the volunteer's or ambulance's arrival at the crash, whichever is first. In Direct, the volunteer's.
+- **Hospital:** the one that gives the earliest arrival for that option.
+
+Meet is suggested only if all of these hold: the volunteer is a transporter; the volunteer reaches the crash before the ambulance would; contact is at least `minContactGain` minutes earlier than Wait; hospital arrival is not later than Wait. List every rule that fails in `reasons`.
+
+Known limit: times are planned from the moment of the report. They are not updated with where the vehicles really are.
+
+## 9. Settings
+
+| Key in `application.yml` | Default | Environment variable |
+|---|---|---|
+| `dispatch.pin` | blank: random at startup, printed in the terminal | `DISPATCHER_PIN` |
+| `dispatch.public-base-url` | `http://localhost:8080` | `PUBLIC_BASE_URL` |
+| `dispatch.offer-timeout` | `30s` | – |
+| `dispatch.offer-check-interval` | `1s` | – |
+| `dispatch.ack-timeout` | `30s` | – |
+| `dispatch.demo-data.enabled` | `true` | – |
+| `dispatch.timings.*` (minutes, assumptions) | dispatch 3, volunteer response 2, decision 2, loading 3, transfer 3, minimum gain 5 | – |
+
+Road speeds are in `travel-speeds.yml` (P2). Test settings are in `src/test/resources/config/application.yml`: PIN `test-pin`, no demo data, and the expiry job effectively off.
+
+## 10. Pages
+
+| Route | Page | For |
+|---|---|---|
+| `/` | `HomePage` | Everyone |
+| `/accident` | `AccidentPage` | Reporter, entry point for QR stickers |
+| `/r/:token` | `ReporterPage` | Reporter |
+| `/v/:token` | `VolunteerLinkPage` | Volunteer |
+| `/a/:token` | `AmbulancePage` | Ambulance driver |
+| `/dispatcher` | `IncidentListPage` | Dispatcher (MOCK, PIN) |
+| `/dispatcher/incidents/:id` | `IncidentPage` | Dispatcher (MOCK, PIN) |
+| `/dispatcher/sms` | `SmsOutboxPage` | Dispatcher (MOCK, PIN) |
+| `/admin/volunteers`, `/admin/hubs` | existing pages | Dispatcher (PIN) |
+
+The older `/user/...` and `/volunteer...` routes stay until S2.
+
+- Text comes from `translate(language, key)` in `src/i18n`. Reporter, volunteer and ambulance pages contain no text of their own. Dispatcher and admin pages are English only and may contain text directly.
+- `VITE_USE_MOCK_API=true` makes `src/api` answer from made-up data. Every file under `src/api/mock/` belongs to P3.
+- If the server cannot be reached and there is no `MEET` instruction, the reporter and volunteer pages show `safety.contactLost`.
+- The contract's mocks (dispatcher console, SMS, volunteers, ambulance positions) are labelled MOCK on screen.
+
+## 11. Folders and owners
+
+As in section 10.4 of `CONTRACT.md`, plus:
+
+| Path | Owner |
+|---|---|
+| Interfaces and records in `dispatch/routing/` | lead |
+| Implementations in `dispatch/routing/`, `travel-speeds.yml`, `data/map/` | P2 |
+| `dispatch/config/` | lead; P1 may add the PIN check here |
+| `dispatch/dto/incident/`, `frontend/src/types/`, `frontend/src/i18n/en.ts`, `frontend/src/i18n/index.ts` | lead |
+| `frontend/src/i18n/hi.ts` | P4 |
+| `frontend/src/api/mock/`, `frontend/src/utils/` | P3 |
+
+`data/map/*.json` is available in Java as `classpath:map/`.

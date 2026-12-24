@@ -15,6 +15,7 @@ const statusMessages: Record<RequestStatus, string> = {
   ASSIGNED: 'Help is on the way!',
   UNASSIGNED: 'No volunteer available right now.',
   COMPLETED: 'Your request has been resolved.',
+  CANCELLED: 'This request was cancelled.',
 }
 
 export function RequestStatusPage() {

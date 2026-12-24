@@ -1,6 +1,8 @@
 package com.emergency.dispatch.entity;
 
+import com.emergency.dispatch.entity.enums.Language;
 import com.emergency.dispatch.entity.enums.Speciality;
+import com.emergency.dispatch.entity.enums.Tier;
 import com.emergency.dispatch.entity.enums.VolunteerStatus;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -16,6 +18,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -57,6 +60,41 @@ public class Volunteer {
     @Column(name = "speciality", nullable = false)
     @Builder.Default
     private Set<Speciality> specialities = new HashSet<>();
+
+    /** Where the volunteer usually is. Made-up positions in the demo data. */
+    private Double latitude;
+
+    private Double longitude;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private Tier tier = Tier.HELPER;
+
+    /** Only verified volunteers get offers. Set by hand on the volunteers admin page. */
+    @Column(nullable = false)
+    private boolean verified;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private Language language = Language.EN;
+
+    /** What a person checked by hand before verifying. The app checks nothing itself. */
+    @Column(nullable = false)
+    private boolean phoneChecked;
+
+    @Column(nullable = false)
+    private boolean certificateChecked;
+
+    @Column(nullable = false)
+    private boolean licenceChecked;
+
+    @Column(nullable = false)
+    private boolean vehicleChecked;
+
+    @Version
+    private Long version;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "hub_id", nullable = false)
