@@ -39,21 +39,19 @@ export function AnswerList({ t, source, answers, pending, onChange, onRetry }: A
             <QuestionPicture question={question} className="h-9 w-9" />
             <div className="grow">
               <p className="text-base leading-tight">{t(questionText(question, 'title'))}</p>
-              <p className="flex min-h-7 flex-wrap items-center gap-x-2 text-lg font-bold">
+              <p className="flex min-h-7 items-center gap-2 text-lg font-bold">
                 {AnswerIcon && <AnswerIcon className="h-5 w-5" />}
                 {value && t(ANSWER_TEXT[value])}
-                {state && (
-                  <span
-                    role="status"
-                    className={`flex items-center gap-1 text-sm font-semibold ${
-                      failed ? 'text-red-800' : 'text-slate-700'
-                    }`}
-                  >
-                    {failed && <WarningIcon className="h-4 w-4" />}
-                    {state === 'status.dispatcherReceived' && <CheckIcon className="h-4 w-4" />}
-                    {t(state)}
-                  </span>
-                )}
+              </p>
+              <p
+                role="status"
+                className={`flex min-h-5 items-center gap-1 text-sm font-semibold ${
+                  failed ? 'text-red-800' : 'text-slate-700'
+                }`}
+              >
+                {failed && <WarningIcon className="h-4 w-4" />}
+                {state === 'status.dispatcherReceived' && <CheckIcon className="h-4 w-4" />}
+                {state && t(state)}
               </p>
             </div>
             {value && (

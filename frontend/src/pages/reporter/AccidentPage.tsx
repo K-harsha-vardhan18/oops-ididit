@@ -28,7 +28,7 @@ export function AccidentPage() {
       <CallButton t={t} large />
       <BigButton
         look="dark"
-        className="min-h-28 text-3xl"
+        size="huge"
         disabled={raise.isPending}
         onClick={() => raise.mutate()}
       >

@@ -39,13 +39,13 @@ export function OfferScreen({ t, view, clockOffset, busy, onAccept, onReject }: 
       <div className="grid gap-3">
         <BigButton
           look="primary"
-          className="min-h-20 text-2xl"
+          size="large"
           disabled={busy || late}
           onClick={onAccept}
         >
           <CheckIcon className="h-8 w-8" /> {t('offer.accept')}
         </BigButton>
-        <BigButton className="min-h-16 text-xl" disabled={busy || late} onClick={onReject}>
+        <BigButton size="large" disabled={busy || late} onClick={onReject}>
           <CrossIcon className="h-7 w-7" /> {t('offer.reject')}
         </BigButton>
       </div>

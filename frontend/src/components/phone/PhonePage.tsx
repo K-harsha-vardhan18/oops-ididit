@@ -21,7 +21,7 @@ export function PhonePage({ t, language, onLanguage, callButton = true, children
       className="flex min-h-dvh flex-col bg-white text-slate-950"
     >
       {(callButton || onLanguage) && (
-        <header className="sticky top-0 z-10 border-b-2 border-slate-300 bg-white">
+        <header className="sticky top-0 z-20 border-b-2 border-slate-300 bg-white">
           <div className="mx-auto flex max-w-lg items-stretch justify-end gap-2 p-2">
             {callButton && <CallButton t={t} />}
             {onLanguage && (

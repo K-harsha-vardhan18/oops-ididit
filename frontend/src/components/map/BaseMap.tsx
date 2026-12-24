@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Pane, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useRoadMap } from '../../hooks/useRoadMap'
 import type { GeoPoint } from '../../types/incident'
@@ -27,17 +27,30 @@ interface BaseMapProps {
   children?: ReactNode
 }
 
+/** Places at the same spot share one marker, so that their labels do not cover each other. */
+function mergePlaces(places: MapPlace[]): MapPlace[] {
+  const merged = new Map<string, MapPlace>()
+  for (const place of places) {
+    const key = toLatLng(place.location).join()
+    const same = merged.get(key)
+    merged.set(key, same ? { ...same, label: `${same.label}, ${place.label}` } : place)
+  }
+  return [...merged.values()]
+}
+
+const isSouthOf = (a: MapPlace, b: MapPlace) => a.location.latitude < b.location.latitude
+
 /** Moves the map only when the places change, so polling never undoes the user's own zoom. */
-function FitTo({ points }: { points: GeoPoint[] }) {
+function FitTo({ points, margin }: { points: GeoPoint[]; margin: number }) {
   const map = useMap()
   const key = JSON.stringify(points.map(toLatLng))
   useEffect(() => {
     const positions = JSON.parse(key) as [number, number][]
     if (positions.length === 1) map.setView(positions[0], Math.max(map.getZoom(), 14), { animate: false })
     if (positions.length > 1) {
-      map.fitBounds(positions, { padding: [44, 44], maxZoom: 15, animate: false })
+      map.fitBounds(positions, { padding: [margin, margin], maxZoom: 15, animate: false })
     }
-  }, [map, key])
+  }, [map, key, margin])
   return null
 }
 
@@ -49,6 +62,9 @@ export function BaseMap({
   children,
 }: BaseMapProps) {
   const roadMap = useRoadMap()
+  const markers = mergePlaces(places)
+  // The southernmost label goes below its marker, so that labels of near places stay readable.
+  const lowest = markers.length > 1 && markers.reduce((a, b) => (isSouthOf(b, a) ? b : a))
   const shown = [...places.map((p) => p.location), ...routes.flatMap((r) => r.points)]
   const area = roadMap ? [roadMap.southWest, roadMap.northEast] : []
 
@@ -65,7 +81,10 @@ export function BaseMap({
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
-        <RoadLayer />
+        {/* Below the routes, whichever of them loads first. */}
+        <Pane name="roads" style={{ zIndex: 350 }}>
+          <RoadLayer />
+        </Pane>
         {routes.map((route, i) => (
           <Polyline
             key={`${i}-${route.color}-${route.dashed ?? false}`}
@@ -79,7 +98,7 @@ export function BaseMap({
             interactive={false}
           />
         ))}
-        {places.map((place) => (
+        {markers.map((place) => (
           <Marker
             key={place.label}
             position={toLatLng(place.location)}
@@ -87,12 +106,18 @@ export function BaseMap({
             title={place.label}
             alt={place.label}
           >
-            <Tooltip permanent direction="top">
+            <Tooltip
+              key={String(place === lowest)}
+              permanent
+              direction={place === lowest ? 'bottom' : 'top'}
+              offset={place === lowest ? [0, 38] : [0, 0]}
+            >
               <span className="font-semibold">{place.label}</span>
             </Tooltip>
           </Marker>
         ))}
-        <FitTo points={shown.length ? shown : area} />
+        {/* Room for the labels around places; none needed around the whole area. */}
+        <FitTo points={shown.length ? shown : area} margin={shown.length ? 44 : 4} />
         {children}
       </MapContainer>
     </div>

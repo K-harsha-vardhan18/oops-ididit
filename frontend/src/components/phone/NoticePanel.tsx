@@ -13,8 +13,8 @@ interface NoticePanelProps {
 }
 
 /**
- * The current instruction, always visible. Its lines keep their place, so the buttons below do
- * not move when a poll brings news.
+ * The current instruction. It stays in view while the page scrolls (except on very low screens,
+ * where it would cover too much), and shrinks once it is acknowledged.
  */
 export function NoticePanel({
   t,
@@ -34,40 +34,39 @@ export function NoticePanel({
       : 'border-amber-600 bg-amber-100'
 
   return (
-    <section className={`rounded-xl border-4 p-3 ${look}`}>
-      <div aria-live="assertive" className="flex min-h-14 items-center gap-3">
-        {go ? <GoIcon className="h-10 w-10" /> : <StopIcon className="h-10 w-10" />}
-        <div>
-          <p className="text-xl leading-tight font-bold">{t(main)}</p>
-          {reason && <p className="mt-1 text-base font-semibold">{t(reason)}</p>}
-        </div>
-      </div>
-      <div className="mt-2 flex min-h-14 items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm font-medium" role="status">
-          {unreachable ? (
-            <>
-              <WarningIcon /> {t('status.offline')}
-            </>
-          ) : (
-            waiting && t('notice.mustAcknowledge')
+    <div className="top-20 z-10 -mx-3 -mt-3 bg-white p-3 pb-1 [@media(min-height:560px)]:sticky">
+      <section className={`rounded-xl border-4 p-3 ${look}`}>
+        <div className="flex min-h-14 items-center gap-3">
+          {go ? <GoIcon className="h-10 w-10" /> : <StopIcon className="h-10 w-10" />}
+          <div aria-live="assertive" className="grow">
+            <p className="text-xl leading-tight font-bold">{t(main)}</p>
+            {reason && <p className="mt-1 text-base font-semibold">{t(reason)}</p>}
+          </div>
+          {notice?.acknowledged && (
+            <p className="flex shrink-0 flex-col items-center text-sm font-bold">
+              <CheckIcon /> {t('action.gotIt')}
+            </p>
           )}
-        </p>
-        {waiting && (
-          <button
-            type="button"
-            disabled={acknowledging}
-            onClick={() => onAcknowledge(notice.id)}
-            className="min-h-14 min-w-28 shrink-0 rounded-xl bg-slate-950 px-4 text-lg font-bold text-white active:bg-slate-700 disabled:opacity-60"
-          >
-            {t('action.gotIt')}
-          </button>
-        )}
-        {notice?.acknowledged && (
-          <p className="flex shrink-0 items-center gap-2 text-base font-bold">
-            <CheckIcon /> {t('action.gotIt')}
+        </div>
+        {unreachable && (
+          <p role="status" className="mt-2 flex items-center gap-2 text-base font-bold">
+            <WarningIcon /> {t('status.offline')}
           </p>
         )}
-      </div>
-    </section>
+        {waiting && (
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="text-sm font-medium">{t('notice.mustAcknowledge')}</p>
+            <button
+              type="button"
+              disabled={acknowledging}
+              onClick={() => onAcknowledge(notice.id)}
+              className="min-h-14 min-w-28 shrink-0 rounded-xl bg-slate-950 px-4 text-lg font-bold text-white active:bg-slate-700 disabled:opacity-60"
+            >
+              {t('action.gotIt')}
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
   )
 }

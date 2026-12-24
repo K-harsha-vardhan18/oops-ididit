@@ -36,7 +36,7 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
           {map}
           <BigButton
             look="primary"
-            className="min-h-20 text-2xl"
+            size="large"
             disabled={busy}
             onClick={() => onAction('arrived')}
           >
@@ -47,7 +47,7 @@ export function HelpingScreen({ t, view, answers, busy, onAction, onCancel }: He
       {arrived && (
         <>
           {meetingPoint && map}
-          <BigButton look="danger" disabled={busy} onClick={() => onAction('worse')}>
+          <BigButton look="dark" disabled={busy} onClick={() => onAction('worse')}>
             <WarningIcon /> {t('volunteer.worse')}
           </BigButton>
           {view.victimWorseReported && (
@@ -123,6 +123,7 @@ function CheckAnswers({ t, view, answers }: Pick<HelpingScreenProps, 't' | 'view
           selected={
             ownValue(question) ?? newestAnswer(view.answers, question, 'REPORTER')?.value ?? null
           }
+          layoutKey={view.notice?.id ?? 0}
           onAnswer={(q, value) => {
             answers.answer(q, value)
             setChosen(null)

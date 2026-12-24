@@ -116,6 +116,7 @@ export function ReporterPage() {
               t={t}
               question={step}
               selected={valueOf(step)}
+              layoutKey={view.notice?.id ?? 0}
               onAnswer={(question, value) => {
                 answers.answer(question, value)
                 setChosenStep(null)

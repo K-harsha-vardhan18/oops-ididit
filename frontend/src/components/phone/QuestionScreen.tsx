@@ -12,12 +12,20 @@ interface QuestionScreenProps {
   question: QuestionKey
   /** The answer known so far, shown as marked. */
   selected: AnswerValue | null
+  /** Changes when something above the buttons may have moved them. */
+  layoutKey: string | number
   onAnswer: (question: QuestionKey, value: AnswerValue) => void
 }
 
 /** One question with a picture and three large buttons. A tap sends the answer at once. */
-export function QuestionScreen({ t, question, selected, onAnswer }: QuestionScreenProps) {
-  const tappedTooSoon = useTapGuard(question)
+export function QuestionScreen({
+  t,
+  question,
+  selected,
+  layoutKey,
+  onAnswer,
+}: QuestionScreenProps) {
+  const tappedTooSoon = useTapGuard(`${question} ${layoutKey}`)
   const headingId = `question-${question}`
 
   return (
@@ -52,6 +60,13 @@ export function QuestionScreen({ t, question, selected, onAnswer }: QuestionScre
             >
               <AnswerIcon className="h-9 w-9" />
               {t(ANSWER_TEXT[value])}
+              {/* Marked by shape too, not only by colour. */}
+              <span
+                aria-hidden="true"
+                className={`ml-auto h-7 w-7 rounded-full border-4 border-current ${
+                  marked ? 'bg-current ring-4 ring-white ring-inset' : ''
+                }`}
+              />
             </button>
           )
         })}
