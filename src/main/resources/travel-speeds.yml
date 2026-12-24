@@ -1,5 +1,6 @@
 # Driving speeds in km/h by OpenStreetMap road class.
 # These are ASSUMPTIONS for a daytime drive in dry weather. They are not measured.
+# Link roads (for example trunk_link) use the speed of their main class.
 # Owned by P2 (map and routing).
 travel:
   speeds:
@@ -9,7 +10,12 @@ travel:
     tertiary: 35
     unclassified: 25
     residential: 20
-  # Multiplies the speeds above. A faster ambulance makes Wait look better, so this is the cautious choice.
+  # Multiplies every speed in this file. A faster ambulance makes Wait look better, so this is the cautious choice.
   vehicle-factor:
     volunteer: 1.0
     ambulance: 1.1
+  # Places are rarely exactly on a mapped road. The straight line to the nearest road is
+  # covered at this speed (km/h). Also an ASSUMPTION.
+  off-road-speed: 10
+  # Farther than this from any mapped road (km), a place counts as not reachable.
+  max-off-road-km: 5
