@@ -3,6 +3,9 @@ package com.emergency.dispatch.config;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.web.WebProperties;
+import org.springframework.boot.web.server.MimeMappings;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.boot.web.servlet.server.ConfigurableServletWebServerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
@@ -14,6 +17,7 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -46,6 +50,12 @@ public class PagesConfig implements WebMvcConfigurer {
                 .setCacheControl(CacheControl.noCache())
                 .resourceChain(false)
                 .addResolver(new PageResolver());
+    }
+
+    /** Without this, browsers guess the letters in the licence texts wrong. */
+    @Bean
+    public WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> textFilesAreUtf8() {
+        return factory -> factory.addMimeMappings(new MimeMappings(Map.of("txt", "text/plain;charset=UTF-8")));
     }
 
     /** Private links hold a token, so other sites, such as the map image server, see only our site's name. */

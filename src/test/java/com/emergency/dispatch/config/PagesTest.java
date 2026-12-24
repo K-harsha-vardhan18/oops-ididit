@@ -68,6 +68,7 @@ class PagesTest {
             assertFalse(reply.body().contains("Test page"), path);
         }
         assertEquals("text/javascript", header(get("/sw.js"), "Content-Type"));
+        assertEquals("text/plain;charset=UTF-8", header(get("/licences.txt"), "Content-Type"));
     }
 
     @ParameterizedTest

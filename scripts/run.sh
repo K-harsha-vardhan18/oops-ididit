@@ -4,9 +4,9 @@
 #   scripts/run.sh 8090     another port (or set SERVER_PORT)
 cd "$(dirname "$0")/.." || exit 1
 
-# Prints the main version of a Java program, or nothing if it does not work. "1.8.0" gives 1.
+# Prints the version of a Java program, such as 21.0.7, or nothing if it does not work.
 java_version() {
-  "$1" -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p'
+  "$1" -version 2>&1 | sed -n 's/.* version "\([0-9][^"]*\)".*/\1/p'
 }
 
 JAVA=
@@ -16,7 +16,8 @@ for candidate in "${JAVA_HOME:+$JAVA_HOME/bin/java}" java; do
   version=$(java_version "$candidate" 2>/dev/null)
   [ -n "$version" ] || continue
   FOUND="$FOUND $version"
-  if [ "$version" -ge 21 ]; then
+  major=${version%%[!0-9]*} # "1.8.0" gives 1
+  if [ "$major" -ge 21 ]; then
     JAVA=$candidate
     break
   fi
