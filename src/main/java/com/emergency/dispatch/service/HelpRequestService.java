@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 
 @Service
@@ -25,12 +26,15 @@ public class HelpRequestService {
     private final HelpRequestMapper helpRequestMapper;
     private final DispatchService dispatchService;
     private final AssignmentService assignmentService;
+    private final Clock clock;
 
     @Transactional
     public HelpRequestResponse create(HelpRequestCreateRequest request) {
         Hub nearestHub = dispatchService.findNearestHub(request.getLatitude(), request.getLongitude());
         HelpRequest helpRequest = helpRequestMapper.toEntity(request, nearestHub);
+        helpRequest.setCreatedAt(clock.instant());
         helpRequest = helpRequestRepository.save(helpRequest);
+        dispatchService.open(helpRequest);
 
         dispatchService.offerToNextVolunteer(helpRequest.getId());
 

@@ -44,7 +44,8 @@ class EmbeddedDatabaseTest {
                 .name("Demo hub").latitude(21.07).longitude(84.34).build()).getId();
         volunteerService.create(VolunteerRequest.builder()
                 .name("Demo Volunteer").phoneNumber("0000000001").hubId(hubId)
-                .specialities(Set.of(Speciality.MEDICAL)).build());
+                .specialities(Set.of(Speciality.MEDICAL))
+                .latitude(21.0).longitude(84.44).verified(true).build());
 
         HelpRequestResponse request = helpRequestService.create(HelpRequestCreateRequest.builder()
                 .requestType(Speciality.MEDICAL).urgency(Urgency.HIGH)
