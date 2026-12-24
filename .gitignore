@@ -28,3 +28,6 @@ node_modules/
 frontend/dist/
 frontend/node_modules/
 superset/
+
+# Written by scripts/make-zip
+submission/
