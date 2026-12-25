@@ -60,7 +60,7 @@ The normal ambulance response never waits for a volunteer.
 - A neck or spine injury is always assumed possible, and the dispatcher is told so.
 - If contact is lost before a Meet instruction arrives, the page shows: "Do not move them. Call 112."
 - If something changes after Meet was sent, such as the victim turning out to be trapped, the dispatcher gets a red alert.
-- **Open question for the review:** when the reporter and the volunteer disagree, the volunteer's newest answer counts, even if the reporter answers later. The dispatcher gets an alert, but Meet is not blocked.
+- When the reporter and the volunteer disagree, the volunteer's newest answer counts, even if the reporter answers later. The dispatcher then gets a red alert, but Meet is not blocked. This is one of the rules a doctor or paramedic should review.
 
 ### What already exists, and what this adds
 

@@ -5,8 +5,8 @@ The user gave a temporary exception to section 2B of `CONTRACT.md`: until **8:00
 ## Stop-and-ask items waiting for the user
 
 1. **May the old page files be deleted?** `frontend/src/pages/user/*`, and `VolunteerSelectPage`, `OffersPage` and `ActiveAssignmentPage` in `frontend/src/pages/volunteer/`, are no longer used by the app. They are left in place, and nothing else depends on the answer.
-2. **Whose answer should count when the reporter and the volunteer disagree?** Now the volunteer's newest answer always counts, even if the reporter answers later. So if the volunteer said "breathing" or "not trapped" and the reporter then says the opposite, the breathing alert stays off and Meet stays allowed. This also applies after that volunteer has left the incident. Changing it would change a safety rule, so the rule is unchanged. What was added is a red alert that tells the dispatcher about the reporter's later, worse answer.
-   - **Suggestion:** the worse of the two newest answers counts for breathing and trapped, until the volunteer answers again. It is the careful choice, but more Meet decisions would be blocked.
+2. **Answered by the user on 25 December: keep the volunteer's answer.** The question was: whose answer should count when the reporter and the volunteer disagree? The volunteer's newest answer always counts, even if the reporter answers later. So if the volunteer said "breathing" or "not trapped" and the reporter then says the opposite, the breathing alert stays off and Meet stays allowed. This also applies after that volunteer has left the incident. Changing it would change a safety rule, so the rule is unchanged. What was added is a red alert that tells the dispatcher about the reporter's later, worse answer.
+   - **Not chosen:** letting the worse of the two newest answers count until the volunteer answers again.
 
 ## Gate reports
 
@@ -260,7 +260,7 @@ random place on a road --> nearest ambulance base by driving time
 | Other websites could call the API from a browser | Fixed |
 | An old edit form could leave a volunteer busy for good | Fixed |
 | Rules without a test | Tests added |
-| The volunteer's better answer hides the reporter's later, worse one | **Partly:** the dispatcher now gets an alert. The rule itself is question 2 above |
+| The volunteer's better answer hides the reporter's later, worse one | **Partly:** the dispatcher now gets an alert. The user decided to keep the rule, see item 2 above |
 | Wrong PINs can be tried without limit | **Not fixed.** Use a long PIN with a public tunnel |
 | Response times could reveal whether a number is registered | **Not fixed.** The documents no longer claim otherwise |
 
@@ -315,7 +315,7 @@ The stretch items: several offers at once, and live positions. I recommend leavi
 
 **6. What only the team can do**
 
-- Answer the two questions at the top of this file.
+- Answer question 1 at the top of this file. Question 2 is answered.
 - Field interview, timings of real people answering the four questions, team names and roles, video, pitch deck, and a licence for the project's own code.
 - Have a fluent speaker check the Hindi. Record the audio if you want it (`frontend/public/audio/README.md`).
 - Try the app once on a real phone.
