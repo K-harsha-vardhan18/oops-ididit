@@ -1,6 +1,7 @@
 // Writes the MADE-UP incidents behind the analytics page: frontend/src/data/analytics-sample.json
 //
-// The times come from the simulator's committed crashes (results/main.csv), so they fit the map.
+// The times come from the simulator's committed crashes, so they fit the map. The file is the one with the old
+// asking order: the page shows made-up examples, so they were not made again when the order changed.
 // Dates, alerts, how many volunteers say yes and how that grows over the year are invented here.
 // The random numbers have a fixed seed: running this again gives the same file.
 //
@@ -20,7 +21,7 @@ const MEET_PROBLEM_CHANCE = 0.12
 
 const random = mulberry32(SEED)
 const { places } = JSON.parse(readFileSync('data/map/places.json', 'utf8'))
-const crashes = shuffle(readCrashes('results/main.csv'))
+const crashes = shuffle(readCrashes('results/one-at-a-time/main.csv'))
 
 const rows = []
 for (let day = 0; day < DAYS; day++) {

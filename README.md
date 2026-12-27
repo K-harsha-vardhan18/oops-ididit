@@ -2,7 +2,7 @@
 
 A proof of concept for the Road Safety Hackathon 2027. It is a prototype for a demo, not a real emergency service. In an emergency in India, call 112.
 
-**Status, 25 December 2026:** the whole demo works on one computer, and the simulator has run. Nothing has been tested in the field or on a real phone. Items marked TODO are for the team.
+**Status, 28 December 2026:** the whole demo works on one computer, and the simulator has run. Nothing has been tested in the field or on a real phone. Items marked TODO are for the team.
 
 ## 1. Theme and problem
 
@@ -118,7 +118,7 @@ All times are minutes after the crash is reported.
 
 Meet is suggested only if the volunteer can transport people, reaches the crash before the ambulance would, brings paramedic contact forward by at least 5 minutes, and does not make hospital arrival later. The dispatcher can send Meet only after the volunteer has arrived.
 
-Volunteers are ordered like this: first those who can transport a victim and would arrive before the ambulance, then everyone else, each group by driving time. Only verified and available volunteers are asked.
+Volunteers are asked in two searches at the same time, each by driving time. One asks everyone. The other asks only those who can transport a victim and would arrive before the ambulance. At most two people come: one for each search, or one person for both. Once a driver has accepted, only people who would arrive sooner are still asked. Only verified and available volunteers are asked.
 
 ### Architecture
 
@@ -214,7 +214,7 @@ All are optional environment variables.
 | One test class | `.\mvnw.cmd test "-Dtest=DispatchServiceTest"` |
 | Simulator | `.\mvnw.cmd -q spring-boot:run "-Dspring-boot.run.main-class=com.emergency.dispatch.sim.Simulator"` |
 | Whole app as one file | `.\mvnw.cmd clean package` |
-| Checks of the analytics numbers | `npm test` in `frontend` (needs Node.js 22.6 or newer) |
+| Checks of the analytics numbers and the made-up data | `npm test` in `frontend` (needs Node.js 22.6 or newer) |
 | Made-up incidents of the analytics page | `node scripts/make-analytics-sample.mjs` |
 | Submission ZIP | `powershell -ExecutionPolicy Bypass -File scripts\make-zip.ps1` |
 | Work on the pages | `.\mvnw.cmd spring-boot:run`, then `npm ci` and `npm run dev` in `frontend` (needs Node.js 20 or newer), and open http://localhost:5173 |
@@ -232,7 +232,7 @@ To follow the demo, or to test on a phone, see [docs/DEMO.md](docs/DEMO.md).
 | Roads and hospitals around Rairakhol, Odisha, including part of NH55 | © OpenStreetMap contributors | [Open Database License (ODbL)](https://www.openstreetmap.org/copyright) |
 | Online map images behind the roads, when there is internet | OpenStreetMap, under its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) | Credit shown on the map |
 | Volunteers, phone numbers, ambulance bases | Made up for the demo | – |
-| Incidents on the analytics page | Made up. Minutes are taken from the simulated crashes in `results/main.csv`; dates, alerts and the growth in volunteers are invented | – |
+| Incidents on the analytics page | Made up. Minutes are taken from the simulated crashes in `results/one-at-a-time/main.csv`; dates, alerts and the growth in volunteers are invented | – |
 
 The roads were downloaded on 25 December 2026: 909 junctions and road ends, 1,081 stretches and 759 km of road. Tracks and paths were left out, and so were roads that do not connect to the rest inside the area. There are 6 hospitals, 8 place names and 3 made-up ambulance bases, each beside a government hospital near NH55. Details are in [data/map/README.md](data/map/README.md).
 
@@ -309,7 +309,7 @@ All opened on 25 December 2026.
 
 ## 6. Results
 
-**In our simulation of 2,000 made-up crashes, sending a volunteer brought the first helper after 10.6 minutes instead of 21.6 (median), but meeting the ambulance changed little for a typical crash: the median time to a paramedic went from 21.6 to 20.9 minutes.**
+**In our simulation of 2,000 made-up crashes, sending volunteers brought the first helper after 8.5 minutes instead of 21.6 (median), but meeting the ambulance changed little for a typical crash: the median time to a paramedic went from 21.6 to 20.9 minutes.**
 
 These numbers are simulated, not measured. Meet was suggested in only 11.3% of the crashes. Where it was suggested, a paramedic reached the victim 7.8 minutes sooner (median).
 
@@ -319,9 +319,9 @@ These numbers are simulated, not measured. Meet was suggested in only 11.3% of t
 
 | Minutes after the report | First helper, median | First helper, 90th pct. | Paramedic, median | Paramedic, 90th pct. | Hospital, median | Hospital, 90th pct. |
 |---|---:|---:|---:|---:|---:|---:|
-| Wait | 10.6 | 25.4 | 21.6 | 39.4 | 39.9 | 71.1 |
-| Meet, where suggested; otherwise Wait | 10.6 | 25.4 | 20.9 | 37.0 | 37.9 | 66.3 |
-| Direct (comparison only) | 10.8 | 25.9 | 26.5 | 52.9 | 34.2 | 64.1 |
+| Wait | 8.5 | 19.2 | 21.6 | 39.4 | 39.9 | 71.1 |
+| Meet, where suggested; otherwise Wait | 8.5 | 19.2 | 20.9 | 37.0 | 37.9 | 66.3 |
+| Direct (comparison only) | 8.7 | 19.7 | 26.5 | 52.9 | 34.2 | 64.1 |
 | Ambulance alone, no volunteer | 21.6 | 39.4 | 21.6 | 39.4 | 39.9 | 71.1 |
 
 "90th pct." means that 9 in 10 crashes are at or below this number. In Direct, the paramedic time is the arrival at hospital.
@@ -332,12 +332,29 @@ These numbers are simulated, not measured. Meet was suggested in only 11.3% of t
 |---|---:|
 | Meet was suggested | 11.3% |
 | Meet was no better than Wait | 39.5% |
-| A volunteer would arrive first, but may not drive a victim | 33.0% |
-| No volunteer could help | 16.3% |
+| A volunteer would arrive first, but may not drive a victim | 34.2% |
+| No volunteer could help | 15.1% |
+
+**Asking two volunteers instead of one**
+
+Until 28 December 2026 the app asked one volunteer at a time, drivers first. Both ways ran on the same crashes, volunteers and random draws.
+
+| | Before: one at a time | Now: nearest and driver |
+|---|---:|---:|
+| First helper, median | 10.6 min | 8.5 min |
+| First helper, 90th percentile | 25.4 min | 19.2 min |
+| Someone who can drive the victim arrives before the ambulance | 50.7% | 50.7% |
+| Two volunteers accepted | – | 28.5% |
+
+- **First help came sooner in 801 of the 2,000 crashes and later in none.**
+- **It did not bring a paramedic or the hospital any closer.** Those times in the first table are the same as before, to a tenth of a minute. Of the 1,014 crashes where a driver arrives before the ambulance, the driver came 30 seconds sooner in six and at the same time as before in the rest.
+- **The price is a second person on the road** in more than a quarter of the crashes. The simulation does not count their time or risk.
+
+The old results are in [results/one-at-a-time/](results/one-at-a-time/summary.md).
 
 **What this means**
 
-- **The gain in first help comes from sending any volunteer, not from Meet.**
+- **The gain in first help comes from sending volunteers, not from Meet.**
 - **Direct usually reached a hospital sooner than Meet.** This was so in 96.9% of the crashes where Meet was suggested, and in a third of them it was sooner than Meet reached a paramedic. One likely reason is that all our made-up ambulance bases are beside hospitals. We did not test others. What Direct does not give is a paramedic on the way, and the simulation cannot say which matters more for a victim.
 - **Meet helps more when the ambulance is late.** With 20 minutes of extra delay it was suggested in 54.4% of crashes, and the median time to a paramedic went from 41.6 to 34.6 minutes.
 - **Meet cannot look worse than Wait here,** because it is counted only when the calculation says it is better, and every simulated drive takes exactly the calculated time. Real drives will not.
@@ -347,13 +364,14 @@ These numbers are simulated, not measured. Meet was suggested in only 11.3% of t
 - One area of 759 km of mapped roads around Rairakhol, Odisha. Crash points are spread evenly along the roads, not by where crashes really happen.
 - Random volunteer positions. A quarter may drive a victim, and each says yes half of the time.
 - Every ambulance is free and at its base.
+- Asking again is not simulated. The app asks people who did not answer again after 2 minutes, but a simulated volunteer's yes or no is fixed, so asking twice would change nothing.
 - Allowing vehicles to cross NH55 at every junction, or lowering all speeds by 20%, changed the share of crashes with Meet to 11.4% and 14.7%.
 
-All 9 scenarios and every assumption are in [results/summary.md](results/summary.md). A second run gives identical files. The command is in section 4.
+All 9 scenarios and every assumption are in [results/summary.md](results/summary.md). A second run gives identical files. The command is in section 4. The old order also still gives exactly the numbers it gave on 25 December.
 
 ### Tests
 
-- **Automated:** 170 server tests pass (25 December 2026). They cover offers that expire, are rejected or are accepted twice, the rules for Meet, private links and the PIN, the routing on a small map worked out by hand, and the demo scenario on the real map. The pages have no automated tests in this repository.
+- **Automated:** 229 server tests pass (28 December 2026). They cover offers that expire, are rejected or are accepted twice, the rules for Meet, private links and the PIN, the routing on a small map worked out by hand, the two searches, asking again, and the demo scenario on the real map. One test plays 60 random groups of volunteers through the app and through the simulator, and checks that both choose the same people at the same time. 18 more tests check the analytics numbers and the made-up data used without the server. The pages themselves have no automated tests.
 - **By hand and by script, on one Windows laptop:** the full demo in Chrome with several windows, reloading without a network, and restarting the server.
 - **Submission ZIP:** unpacked into a new folder and started with one command, with only Java available to it.
 - **Timings from people trying the four questions:** TODO (team), real timings only.

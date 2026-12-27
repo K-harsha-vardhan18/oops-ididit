@@ -172,8 +172,9 @@ final class SummaryPage {
         line("");
         line("In all 9 scenarios:");
         line("");
-        line("| Scenario | First helper, median: old | new | First helper, 90th pct.: old | new "
-                + "| Driver before the ambulance: old | new | Two volunteers accepted: new |");
+        line("| Scenario | First helper, median, old | First helper, median, new | First helper, 90th pct., old "
+                + "| First helper, 90th pct., new | Driver before the ambulance, old "
+                + "| Driver before the ambulance, new | Two volunteers accepted, new |");
         line("|---|---:|---:|---:|---:|---:|---:|---:|");
         for (int i = 0; i < report.scenarios().size(); i++) {
             Summary was = old.scenarios().get(i);

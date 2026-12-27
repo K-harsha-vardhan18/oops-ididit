@@ -89,11 +89,9 @@ If time is short, cut the Hindi switch first, then the driver's answers to the f
 
 | Time | On screen | Say |
 |---|---|---|
-| 1:30 | Chart from `results/` | "In 2,000 simulated crashes, a typical first helper came after 11 minutes instead of 22. Meeting the ambulance was suggested in only 11 percent." |
+| 1:30 | Chart from `results/` | "In 2,000 simulated crashes, a typical first helper came after eight and a half minutes instead of 22. Meeting the ambulance was suggested in only 11 percent." |
 | 1:42 | The table "What happened" from section 6 of `README.md` | "There, a paramedic was reached about 8 minutes sooner. For a typical crash it changed little, and driving straight to hospital was usually faster." |
 | 1:50 | The pilot plan in one line | "These are simulated results, not a field test. No doctor or paramedic has validated the questions and rules. The next step would be medical review, then one highway stretch in one district." |
-
-**CHECK:** these numbers were simulated with one volunteer asked at a time, as the app did before. Do not film this part until the simulator has been run with two.
 
 The numbers come from [results/summary.md](../results/summary.md). Do not round them in our favour, and do not leave out the weak result: a judge will find it in the README.
 
