@@ -159,16 +159,16 @@ public class DispatchService {
     /** Asks the next volunteer. Does nothing if someone is already helping or being asked. */
     @Transactional
     public void offerToNextVolunteer(Long requestId) {
-        search(requestId, false);
+        search(requestId, null);
     }
 
-    /** Same, but volunteers who let an earlier offer run out may be asked again. */
+    /** Same, but a volunteer who has just become free may be asked again without waiting. */
     @Transactional
-    public void retry(Long requestId) {
-        search(requestId, true);
+    public void offerToNextVolunteer(Long requestId, Long newlyFreeVolunteerId) {
+        search(requestId, newlyFreeVolunteerId);
     }
 
-    private void search(Long requestId, boolean askExpiredAgain) {
+    private void search(Long requestId, Long newlyFreeVolunteerId) {
         HelpRequest incident = lockIncident(requestId);
         Optional<GeoPoint> crash = locationOf(incident);
         if (isClosed(incident) || incident.getStatus() == RequestStatus.ASSIGNED || crash.isEmpty()) {
@@ -178,15 +178,8 @@ public class DispatchService {
             return;
         }
 
-        Set<Long> doNotAsk = assignmentRepository.findByRequestId(requestId).stream()
-                .filter(offer -> !mayBeAskedAgain(offer, askExpiredAgain))
-                .map(offer -> offer.getVolunteer().getId())
-                .collect(Collectors.toSet());
-        List<VolunteerCandidate> candidates = volunteerRepository.findCandidates().stream()
-                .filter(candidate -> !doNotAsk.contains(candidate.id()))
-                .toList();
-
-        for (VolunteerCandidate candidate : inAskingOrder(candidates, incident, crash.get())) {
+        for (VolunteerCandidate candidate
+                : inAskingOrder(whoMayBeAskedNow(incident, newlyFreeVolunteerId), incident, crash.get())) {
             Volunteer volunteer = volunteerRepository.findByIdForUpdate(candidate.id()).orElse(null);
             if (volunteer != null && isFree(volunteer, DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES)) {
                 incident.setStatus(RequestStatus.CREATED);
@@ -197,13 +190,55 @@ public class DispatchService {
         incident.setStatus(RequestStatus.UNASSIGNED);
     }
 
-    private static boolean mayBeAskedAgain(Assignment offer, boolean askExpiredAgain) {
-        return switch (offer.getStatus()) {
-            case EXPIRED -> askExpiredAgain;
-            // Withdrawn by the app before the volunteer could answer, so they never said no.
-            case CANCELLED -> offer.getAcceptedAt() == null;
-            default -> false;
-        };
+    /**
+     * Everyone who has not had a turn yet. If there is nobody, and dispatch.retry-after has passed since the
+     * last offer closed, a new round starts in which everyone who did not answer gets one more turn.
+     * Also starts the dispatcher's alert once nobody is left who was never asked.
+     */
+    private List<VolunteerCandidate> whoMayBeAskedNow(HelpRequest incident, Long newlyFreeVolunteerId) {
+        List<Assignment> earlierOffers = assignmentRepository.findByRequestId(incident.getId());
+        Map<Long, List<Assignment>> offersByVolunteer = earlierOffers.stream()
+                .collect(Collectors.groupingBy(offer -> offer.getVolunteer().getId()));
+        List<VolunteerCandidate> candidates = volunteerRepository.findCandidates().stream()
+                .filter(candidate -> mayBeAskedAtAll(offersByVolunteer.getOrDefault(candidate.id(), List.of())))
+                .toList();
+        boolean everyoneWasAsked = candidates.stream().allMatch(candidate -> offersByVolunteer
+                .getOrDefault(candidate.id(), List.of()).stream().anyMatch(offer -> !wasWithdrawn(offer)));
+        if (everyoneWasAsked && incident.getNoVolunteerSince() == null) {
+            incident.setNoVolunteerSince(clock.instant());
+        }
+
+        List<VolunteerCandidate> now = candidates.stream()
+                .filter(candidate -> candidate.id().equals(newlyFreeVolunteerId)
+                        || offersByVolunteer.getOrDefault(candidate.id(), List.of()).stream()
+                        .noneMatch(offer -> hadTheirTurn(offer, incident.getAskingAgainSince())))
+                .toList();
+        if (!now.isEmpty() || candidates.isEmpty()) {
+            return now;
+        }
+        Instant lastClosed = earlierOffers.stream().map(Assignment::getClosedAt)
+                .max(Comparator.naturalOrder()).orElseThrow();
+        if (clock.instant().isBefore(lastClosed.plus(properties.retryAfter()))) {
+            return List.of();
+        }
+        incident.setAskingAgainSince(clock.instant());
+        return candidates;
+    }
+
+    /** Never again after a no or after leaving, and not more often than dispatch.max-asks. */
+    private boolean mayBeAskedAtAll(List<Assignment> earlierOffers) {
+        return earlierOffers.size() < properties.maxAsks() && earlierOffers.stream()
+                .allMatch(offer -> offer.getStatus() == AssignmentStatus.EXPIRED || wasWithdrawn(offer));
+    }
+
+    /** True if they let an offer run out in the current round. */
+    private static boolean hadTheirTurn(Assignment offer, Instant roundStart) {
+        return !wasWithdrawn(offer) && (roundStart == null || !offer.getClosedAt().isBefore(roundStart));
+    }
+
+    /** Taken back by the app before the volunteer could answer, so they never said no. */
+    private static boolean wasWithdrawn(Assignment offer) {
+        return offer.getStatus() == AssignmentStatus.CANCELLED && offer.getAcceptedAt() == null;
     }
 
     /** Transporters who beat the ambulance first, then everyone else, each by driving time. */
@@ -315,6 +350,7 @@ public class DispatchService {
         offer.setAcceptedAt(clock.instant());
         volunteer.setStatus(VolunteerStatus.BUSY);
         incident.setStatus(RequestStatus.ASSIGNED);
+        incident.setNoVolunteerSince(null);
         return offer;
     }
 

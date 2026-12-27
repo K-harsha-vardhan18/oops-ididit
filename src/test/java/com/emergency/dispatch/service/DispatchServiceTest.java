@@ -78,7 +78,7 @@ class DispatchServiceTest {
     @BeforeEach
     void setUp() {
         DispatchProperties properties = new DispatchProperties("test-pin", "http://localhost",
-                Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofSeconds(30),
+                Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofMinutes(2), 3, Duration.ofSeconds(30),
                 new DispatchProperties.DemoData(false), new CareTimings(3, 2, 2, 3, 3, 5));
         dispatchService = new DispatchService(hubRepository, assignmentRepository, volunteerRepository,
                 helpRequestRepository, travelTimeService, mapDataService, mock(NoticeService.class), smsService,

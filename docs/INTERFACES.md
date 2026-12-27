@@ -18,12 +18,12 @@ The Java records in `dto/incident/` and `routing/`, and the TypeScript types in 
 
 **Volunteer**: added `latitude`, `longitude`, `tier`, `verified`, `language`, and what a person checked by hand (`phoneChecked`, `certificateChecked`, `licenceChecked`, `vehicleChecked`). A volunteer with no position never gets an offer.
 
-**HelpRequest** (incident): `latitude`, `longitude` and `hub` may be empty until a location is shared. Added `reporterToken`, `ambulanceToken`, `source`, `reporterPhone`, `reporterLanguage`, `ambulanceBaseId`, `victimWorseAt`, `victimWorseSeenAt`, `closedAt`, `cancelReason`. New incidents use `requestType` MEDICAL and `urgency` CRITICAL.
+**HelpRequest** (incident): `latitude`, `longitude` and `hub` may be empty until a location is shared. Added `reporterToken`, `ambulanceToken`, `source`, `reporterPhone`, `reporterLanguage`, `ambulanceBaseId`, `askingAgainSince`, `noVolunteerSince`, `victimWorseAt`, `victimWorseSeenAt`, `closedAt`, `cancelReason`. New incidents use `requestType` MEDICAL and `urgency` CRITICAL.
 
 | Incident status | Meaning |
 |---|---|
 | `CREATED` | Waiting for a location, or an offer is waiting for an answer |
-| `UNASSIGNED` | Nobody has accepted. Retried when a volunteer becomes available |
+| `UNASSIGNED` | Nobody has accepted and no offer is waiting. See "Asking again" in section 3 |
 | `ASSIGNED` | A volunteer accepted |
 | `COMPLETED`, `CANCELLED` | Closed. Nothing more can change |
 
@@ -50,10 +50,20 @@ Tokens are 22 characters holding 128 random bits (`Tokens.newToken()`).
 5. A job runs every `dispatch.offer-check-interval`, marks late offers `EXPIRED` and offers to the next volunteer. Accepting also compares the time itself, so a late accept fails even if the job has not run.
 6. Accepting locks the incident row first. Exactly one of two simultaneous accepts succeeds; the other gets 409.
 7. If no candidate is left, the incident becomes `UNASSIGNED`.
-8. When a volunteer becomes available (finished, cancelled, or edited or created by an admin), retry `UNASSIGNED` incidents, oldest first. On a retry, volunteers whose offer `EXPIRED` may be asked again; those who rejected or cancelled may not.
+8. When a volunteer becomes available (finished, cancelled, or edited or created by an admin), search again for `UNASSIGNED` incidents, oldest first. That volunteer may be asked straight away, even if an earlier offer to them `EXPIRED`. Everyone else follows "Asking again".
 9. If the volunteer cancels, their offer becomes `CANCELLED`, the search restarts, and everyone gets a `notice.volunteerChanged` notice with instruction `STAY`.
 10. The ambulance base is the one with the shortest driving time to the crash. Choosing it never waits for a volunteer.
 11. Use the shared `Clock` bean, never `Instant.now()`, in services.
+
+### Asking again
+
+1. When nobody is left to ask, wait `dispatch.retry-after` after the incident's last offer closed. Then a new round starts: everyone whose offer `EXPIRED` gets one more turn, one after the other, in the order of rule 3. Within a round there is no extra wait.
+2. A volunteer who rejected an offer or left the incident is never asked about it again.
+3. One volunteer gets at most `dispatch.max-asks` offers per incident. Offers withdrawn by the app count too. "I can help" still works once after that, because then the volunteer is asking.
+4. If a volunteer leaves, that closes an offer. People who have not had their turn in the current round are asked straight away; the others after the wait in rule 1.
+5. It stops when someone accepts or the incident is closed.
+
+`noVolunteerAlert` is true from the moment every candidate has been asked at least once and nobody has accepted, also if there was nobody to ask at all. It stays on while people are asked again, and clears when someone accepts. If that volunteer leaves and everyone was asked before, it comes back at once.
 
 ## 4. Answers and safety rules (P1 enforces, P3 shows)
 
@@ -239,6 +249,8 @@ Known limit: times are planned from the moment of the report. They are not updat
 | `dispatch.public-base-url` | `http://localhost:8080` | `PUBLIC_BASE_URL` |
 | `dispatch.offer-timeout` | `30s` | – |
 | `dispatch.offer-check-interval` | `1s` | – |
+| `dispatch.retry-after` | `2m` | – |
+| `dispatch.max-asks` | `3` | – |
 | `dispatch.ack-timeout` | `30s` | – |
 | `dispatch.demo-data.enabled` | `true` | – |
 | `dispatch.timings.*` (minutes, assumptions) | dispatch 3, volunteer response 2, decision 2, loading 3, transfer 3, minimum gain 5 | – |

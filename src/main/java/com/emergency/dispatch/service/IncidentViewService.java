@@ -186,7 +186,8 @@ public class IncidentViewService {
                 incident.getVictimWorseAt() != null && incident.getVictimWorseSeenAt() == null,
                 current != null && current.acks().stream().anyMatch(ack -> ack.overdue()),
                 open && instruction == InstructionType.MEET && !meetCheckService.check(incident).blockers().isEmpty(),
-                open && AnswerService.reporterSaysWorse(answers));
+                open && AnswerService.reporterSaysWorse(answers),
+                open && incident.getNoVolunteerSince() != null);
     }
 
     private VolunteerSearchState searchState(HelpRequest incident) {

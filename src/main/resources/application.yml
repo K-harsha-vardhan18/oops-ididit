@@ -41,6 +41,10 @@ dispatch:
   public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
   offer-timeout: 30s
   offer-check-interval: 1s
+  # When everyone has been asked: wait this long, then ask again those who did not answer.
+  retry-after: 2m
+  # One volunteer is asked at most this often about one incident.
+  max-asks: 3
   ack-timeout: 30s
   demo-data:
     enabled: true

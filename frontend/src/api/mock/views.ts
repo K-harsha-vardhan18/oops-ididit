@@ -177,6 +177,8 @@ export function summaryView(state: MockState, incident: MockIncident): IncidentS
     // Not simulated here; the server works these out.
     meetProblemAlert: false,
     reporterWorseAlert: false,
+    // Simplified: the mock does not ask again after a pause, so this lasts until someone new is asked.
+    noVolunteerAlert: incident.status === 'UNASSIGNED',
   }
 }
 

@@ -53,12 +53,12 @@ public class DispatchTriggers {
     public void onVolunteerAvailable(VolunteerAvailable event) {
         List<Long> waiting = newTransaction.execute(status ->
                 helpRequestRepository.findIdsByStatusOldestFirst(RequestStatus.UNASSIGNED));
-        forEach("retry", waiting, dispatchService::retry);
+        forEach("search", waiting, id -> dispatchService.offerToNextVolunteer(id, event.volunteerId()));
     }
 
     /**
-     * Expires late offers. Then asks volunteers who were never asked about an open incident, for example
-     * because they were busy answering another offer. Nobody is asked twice here, so it cannot loop.
+     * Expires late offers. Then looks at every open incident that has no offer: someone may be free who was
+     * busy before, or it may be time to ask again those who did not answer. dispatch.max-asks ends this.
      */
     @Scheduled(fixedDelayString = "${dispatch.offer-check-interval:1s}",
             initialDelayString = "${dispatch.offer-check-interval:1s}")

@@ -156,7 +156,7 @@ The team started from its own earlier project, saved at git tag `pre-hackathon`.
 | Purpose | General volunteer dispatch: request help, get a volunteer | Meeting an ambulance on the way after a road crash |
 | Choosing volunteers | Nearest hub in a straight line, then one volunteer after another | Volunteer's own position, type and road travel time |
 | Unanswered offers | Never expired | Expire after 30 seconds and pass on |
-| Nobody available | Request stayed unassigned | Tried again when a volunteer becomes free |
+| Nobody accepts | Request stayed unassigned | Asks again after 2 minutes those who did not answer, up to 3 times each. Asks a newly free volunteer straight away. Alerts the dispatcher |
 | Map | A pin on online map images | Committed OpenStreetMap roads, routing and meeting points |
 | Screens | Request, volunteer and admin pages | Reporter, volunteer link, ambulance, mock dispatcher and mock SMS pages, in English and Hindi where needed |
 | Access | Open to everyone | Dispatcher PIN and one private link per person |
@@ -377,7 +377,7 @@ All 9 scenarios and every assumption are in [results/summary.md](results/summary
 **In the prototype**
 
 - Not tested on a real phone, with real GPS, on Mac or Linux, or with PostgreSQL.
-- If every volunteer lets the offer run out, they are not asked again until some volunteer becomes free.
+- A volunteer who does not answer is asked at most 3 times about one crash. After that, only a volunteer who becomes free is asked.
 - Wrong PINs can be tried without limit.
 - The Hindi text has not been checked by a fluent speaker, and there are no recordings yet.
 - Everything is simulated. Nothing has been tested in the field.

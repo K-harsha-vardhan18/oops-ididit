@@ -89,6 +89,7 @@ function IncidentRow({ incident }: { incident: IncidentSummary }) {
         {incident.reporterWorseAlert && <AlertTag>Reporter: worse</AlertTag>}
         {incident.breathingAlert && <AlertTag>Breathing</AlertTag>}
         {incident.victimWorseAlert && <AlertTag>Victim is worse</AlertTag>}
+        {incident.noVolunteerAlert && <AlertTag>No volunteer</AlertTag>}
         {incident.unacknowledgedAlert && <AlertTag>Not acknowledged</AlertTag>}
       </td>
     </tr>

@@ -102,7 +102,8 @@ Not for the video, but useful if a judge asks.
 |---|---|
 | Let an offer run out | "This offer has expired." The next volunteer gets a message |
 | Accept after it ran out | Refused |
-| Reject every offer | Reporter sees "No volunteer yet. Stay here and call 108 or 112." |
+| Reject every offer | Reporter sees "No volunteer yet. Stay here and call 108 or 112." The dispatcher sees a red alert, "No volunteer has accepted" |
+| Let every offer run out, then wait 2 minutes | The same alert, then the first volunteer gets a new message. The alert goes away when someone accepts |
 | Answer Yes or Not sure to "Are they trapped?" | Meet is disabled |
 | Answer No or Not sure to "Are they breathing?" | A prominent alert for the dispatcher |
 | Tap **Victim is worse** | Alert for the dispatcher |

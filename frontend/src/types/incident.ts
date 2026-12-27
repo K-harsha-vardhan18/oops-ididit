@@ -174,6 +174,8 @@ export interface IncidentSummary {
   meetProblemAlert: boolean
   /** The volunteer's answer counts, but the reporter has since given a worse one. */
   reporterWorseAlert: boolean
+  /** Everyone has been asked at least once and nobody has accepted. */
+  noVolunteerAlert: boolean
 }
 
 export interface OfferView {

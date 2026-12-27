@@ -58,6 +58,12 @@ export function IncidentAlerts({ detail, onWorseSeen }: IncidentAlertsProps) {
             </Button>
           </Alert>
         )}
+        {summary.noVolunteerAlert && (
+          <Alert title="No volunteer has accepted">
+            Everyone who was free has been asked at least once. The app asks those who did not answer
+            again, a few times at most. Do not count on a volunteer.
+          </Alert>
+        )}
         {late && late.length > 0 && (
           <Alert title="Instruction not acknowledged">
             No &quot;Got it&quot; within the time limit from:{' '}

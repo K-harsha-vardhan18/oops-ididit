@@ -180,7 +180,7 @@ class DispatchEngineTest extends IncidentTestBase {
         clock.advance(Duration.ofSeconds(30));
         triggers.checkOffers();
         assertEquals(RequestStatus.UNASSIGNED, incidentStatus(incident));
-        // The repeated check never asks anyone a second time.
+        // Nobody is asked a second time before the pause is over.
         triggers.checkOffers();
         assertEquals(2, offers.findByRequestId(incident).size());
     }
@@ -332,19 +332,190 @@ class DispatchEngineTest extends IncidentTestBase {
     }
 
     @Test
-    void onARetry_expiredVolunteersAreAskedAgain_butNotThoseWhoRejected() throws Exception {
+    void whenSomeoneElseBecomesFree_thoseWhoDidNotAnswerStillWait() throws Exception {
         Volunteer rejecting = volunteer(1, Tier.HELPER, 1);
-        Volunteer slow = volunteer(2, Tier.HELPER, 2);
+        volunteer(2, Tier.HELPER, 2);
         Long incident = raise().id();
         ok(volunteerPost(waitingOffer(incident).getToken(), "reject", null));
-        clock.advance(Duration.ofSeconds(30));
-        triggers.checkOffers();
+        letOfferRunOut();
         assertEquals(RequestStatus.UNASSIGNED, incidentStatus(incident));
 
-        // Someone becomes available who cannot be asked here; the incident still gets its retry.
         triggers.onVolunteerAvailable(new DispatchService.VolunteerAvailable(rejecting.getId()));
 
+        assertFalse(hasWaitingOffer(incident));
+    }
+
+    @Test
+    void thoseWhoDidNotAnswerAreAskedAgainAfterTwoMinutes_andNotBefore() throws Exception {
+        Volunteer first = volunteer(1, Tier.HELPER, 1);
+        Volunteer second = volunteer(2, Tier.HELPER, 2);
+        Long incident = raise().id();
+        letOfferRunOut();
+        letOfferRunOut();
+        assertEquals(RequestStatus.UNASSIGNED, incidentStatus(incident));
+
+        // The pause counts from the second offer, which closed last.
+        clock.advance(Duration.ofSeconds(119));
+        triggers.checkOffers();
+        assertFalse(hasWaitingOffer(incident));
+
+        clock.advance(Duration.ofSeconds(1));
+        triggers.checkOffers();
+        assertEquals(first.getId(), askedVolunteer(incident));
+        assertEquals(RequestStatus.CREATED, incidentStatus(incident));
+
+        // The next one in the same round does not wait again, and nobody gets two turns in one round.
+        letOfferRunOut();
+        assertEquals(second.getId(), askedVolunteer(incident));
+        letOfferRunOut();
+        assertFalse(hasWaitingOffer(incident));
+        assertEquals(4, offers.findByRequestId(incident).size());
+    }
+
+    @Test
+    void thoseWhoRejectedOrLeftAreNeverAskedAgain() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        volunteer(2, Tier.HELPER, 2);
+        Volunteer slow = volunteer(3, Tier.HELPER, 3);
+        Long incident = raise().id();
+        ok(volunteerPost(waitingOffer(incident).getToken(), "reject", null));
+        ok(volunteerPost(acceptWaiting(incident), "cancel", "{}"));
         assertEquals(slow.getId(), askedVolunteer(incident));
+        letOfferRunOut();
+
+        List<Long> askedAgain = new ArrayList<>();
+        for (int minute = 0; minute < 20; minute++) {
+            clock.advance(Duration.ofMinutes(1));
+            triggers.checkOffers();
+            if (hasWaitingOffer(incident)) {
+                askedAgain.add(askedVolunteer(incident));
+                letOfferRunOut();
+            }
+        }
+        assertEquals(List.of(slow.getId(), slow.getId()), askedAgain);
+    }
+
+    @Test
+    void rejectingTheSecondTimeAlsoCounts() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        Long incident = raise().id();
+        letOfferRunOut();
+        waitForTheNextRound();
+        ok(volunteerPost(waitingOffer(incident).getToken(), "reject", null));
+        waitForTheNextRound();
+        assertFalse(hasWaitingOffer(incident));
+    }
+
+    @Test
+    void nobodyIsAskedMoreThanThreeTimes() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        Long incident = raise().id();
+        for (int asks = 1; asks <= 3; asks++) {
+            assertTrue(hasWaitingOffer(incident));
+            assertEquals(asks, offers.findByRequestId(incident).size());
+            letOfferRunOut();
+            waitForTheNextRound();
+        }
+        clock.advance(Duration.ofHours(1));
+        triggers.checkOffers();
+        assertFalse(hasWaitingOffer(incident));
+        assertEquals(3, offers.findByRequestId(incident).size());
+        assertTrue(noVolunteerAlert(incident));
+    }
+
+    @Test
+    void newVolunteerIsAskedDuringThePause_andTheOthersWaitForThatOfferToo() throws Exception {
+        Volunteer slow = volunteer(1, Tier.HELPER, 1);
+        Long incident = raise().id();
+        letOfferRunOut();
+        clock.advance(Duration.ofMinutes(1));
+
+        Volunteer added = volunteer(2, Tier.HELPER, 5);
+        triggers.checkOffers();
+        assertEquals(added.getId(), askedVolunteer(incident));
+
+        letOfferRunOut();
+        clock.advance(Duration.ofSeconds(119));
+        triggers.checkOffers();
+        assertFalse(hasWaitingOffer(incident));
+        clock.advance(Duration.ofSeconds(1));
+        triggers.checkOffers();
+        assertEquals(slow.getId(), askedVolunteer(incident));
+    }
+
+    @Test
+    void aVolunteerWhoDidNotAnswerIsAskedStraightAwayWhenTheyBecomeFree() throws Exception {
+        Volunteer volunteer = volunteer(1, Tier.HELPER, 1);
+        Long first = raise().id();
+        letOfferRunOut();
+        Long second = raise().id();
+        String token = acceptWaiting(second);
+
+        ok(volunteerPost(token, "complete", null));
+
+        assertEquals(volunteer.getId(), askedVolunteer(first));
+    }
+
+    @Test
+    void nothingIsSentForAClosedIncident() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        Long cancelled = raise().id();
+        letOfferRunOut();
+        ok(dispatcherPost(cancelled, "cancel", "{\"reason\":\"Test\"}"));
+        int messages = jdbc.queryForObject("SELECT COUNT(*) FROM mock_sms", Integer.class);
+
+        waitForTheNextRound();
+        waitForTheNextRound();
+
+        assertEquals(1, offers.findByRequestId(cancelled).size());
+        assertEquals(messages, jdbc.queryForObject("SELECT COUNT(*) FROM mock_sms", Integer.class));
+        assertFalse(noVolunteerAlert(cancelled));
+    }
+
+    // ---- The dispatcher's alert ----
+
+    @Test
+    void alertStartsWhenEveryoneWasAsked_staysWhileAskingAgain_andEndsWhenSomeoneAccepts() throws Exception {
+        volunteer(1, Tier.HELPER, 1);
+        volunteer(2, Tier.HELPER, 2);
+        Long incident = raise().id();
+        assertFalse(noVolunteerAlert(incident));
+        letOfferRunOut();
+        assertFalse(noVolunteerAlert(incident));
+        letOfferRunOut();
+        assertTrue(noVolunteerAlert(incident));
+        assertTrue(ok(call("GET", "/api/dispatcher/incidents", null)).at("/0/noVolunteerAlert").asBoolean());
+
+        waitForTheNextRound();
+        assertTrue(hasWaitingOffer(incident));
+        assertTrue(noVolunteerAlert(incident));
+
+        String token = acceptWaiting(incident);
+        assertFalse(noVolunteerAlert(incident));
+
+        // The volunteer leaves, and everyone else was asked before.
+        ok(volunteerPost(token, "cancel", "{}"));
+        assertTrue(noVolunteerAlert(incident));
+    }
+
+    @Test
+    void alertStartsAtOnceIfThereIsNobodyToAsk_butNotBeforeThePlaceIsKnown() throws Exception {
+        assertTrue(noVolunteerAlert(raise().id()));
+        assertFalse(noVolunteerAlert(raise("{}").id()));
+    }
+
+    private boolean noVolunteerAlert(Long incident) throws Exception {
+        return detail(incident).at("/summary/noVolunteerAlert").asBoolean();
+    }
+
+    private void letOfferRunOut() {
+        clock.advance(Duration.ofSeconds(30));
+        triggers.checkOffers();
+    }
+
+    private void waitForTheNextRound() {
+        clock.advance(Duration.ofMinutes(2));
+        triggers.checkOffers();
     }
 
     @Test

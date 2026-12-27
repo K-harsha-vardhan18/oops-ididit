@@ -81,7 +81,7 @@ class PinTest extends IncidentTestBase {
     @Test
     void withoutASettingARandomPinIsPrinted(CapturedOutput output) {
         PinInterceptor interceptor = new PinInterceptor(new DispatchProperties(" ", "http://localhost",
-                Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofSeconds(30),
+                Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofMinutes(2), 3, Duration.ofSeconds(30),
                 new DispatchProperties.DemoData(false), new CareTimings(3, 2, 2, 3, 3, 5)));
         Matcher printed = Pattern.compile("Dispatcher PIN for this run: (\\d{8})\\s").matcher(output.getAll());
         assertTrue(printed.find());
@@ -100,7 +100,7 @@ class PinTest extends IncidentTestBase {
     @Test
     void aChosenPinIsNotPrinted(CapturedOutput output) {
         new PinInterceptor(new DispatchProperties("my-demo-pin", "http://localhost",
-                Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofSeconds(30),
+                Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofMinutes(2), 3, Duration.ofSeconds(30),
                 new DispatchProperties.DemoData(false), new CareTimings(3, 2, 2, 3, 3, 5)));
         assertFalse(output.getAll().contains("my-demo-pin"));
     }

@@ -93,6 +93,12 @@ public class HelpRequest {
     /** Made-up ambulance base serving this incident. See MapDataService. */
     private String ambulanceBaseId;
 
+    /** Start of the current round of asking again. Empty in the first round. */
+    private Instant askingAgainSince;
+
+    /** Since when nobody has accepted although everyone was asked. Empty again once someone accepts. */
+    private Instant noVolunteerSince;
+
     private Instant victimWorseAt;
 
     private Instant victimWorseSeenAt;
