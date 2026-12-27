@@ -15,6 +15,8 @@ import java.util.function.ToDoubleFunction;
  * @param change            what is different from the app's own map and speeds, or "none"
  * @param counted           crashes in the result
  * @param leftOut           number of crashes left out, by reason
+ * @param twoVolunteers     crashes where two people accepted, one of them as driver
+ * @param bothBeforeAmbulance those of them where both arrive before the ambulance
  * @param groups            number of crashes in each group. Together they make up all counted crashes
  * @param noBetterReasons   failed rules among MEET_NO_BETTER crashes. One crash can fail several
  * @param contactSaved      minutes saved against Wait, only where Meet was suggested
@@ -26,6 +28,7 @@ import java.util.function.ToDoubleFunction;
  * @param stillSomeGain     those of them where contact would still be earlier than Wait at all
  */
 record Summary(String name, String change, Scenario scenario, int counted, Map<String, Integer> leftOut,
+               int twoVolunteers, int bothBeforeAmbulance,
                Map<Option, Stats> options, Map<Group, Integer> groups, Map<NotSuggestedReason, Integer> noBetterReasons,
                Percentiles contactSaved, Percentiles hospitalSaved, int directSooner,
                int directBeforeContact, int passedOrMissed, int stillEnoughGain, int stillSomeGain) {
@@ -58,7 +61,9 @@ record Summary(String name, String change, Scenario scenario, int counted, Map<S
         List<CrashResult> suggested = results.stream().filter(CrashResult::suggested).toList();
         List<CrashResult> missed =
                 suggested.stream().filter(result -> result.meetingCheck().passedOrMissed()).toList();
-        return new Summary(name, change, scenario, results.size(), leftOut, options, groups, reasons,
+        return new Summary(name, change, scenario, results.size(), leftOut,
+                count(results, CrashResult::twoVolunteers), count(results, CrashResult::bothBeforeAmbulance),
+                options, groups, reasons,
                 percentiles(suggested, CrashResult::contactSaved), percentiles(suggested, CrashResult::hospitalSaved),
                 count(suggested, result -> result.directTimes().hospital() < result.meetTimes().hospital()),
                 count(suggested, result -> result.directTimes().hospital() < result.meetTimes().contact()),
@@ -77,6 +82,11 @@ record Summary(String name, String change, Scenario scenario, int counted, Map<S
 
     private static int count(List<CrashResult> results, Predicate<CrashResult> condition) {
         return (int) results.stream().filter(condition).count();
+    }
+
+    /** Crashes where a transporter arrives before the ambulance. */
+    int driverFirst() {
+        return groups.get(Group.MEET_SUGGESTED) + groups.get(Group.MEET_NO_BETTER);
     }
 
     int suggested() {

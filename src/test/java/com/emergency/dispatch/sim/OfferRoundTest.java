@@ -7,7 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The order must stay the same as in DispatchService: section 3 of docs/INTERFACES.md. */
+/** The old order, which the app used before it got two searches. It must not change, or the comparison breaks. */
 class OfferRoundTest {
 
     private static final double RESPONSE = 2;

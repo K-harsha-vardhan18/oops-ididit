@@ -64,7 +64,7 @@ public abstract class IncidentTestBase {
     protected Hub hub;
 
     @BeforeEach
-    void cleanWorld() {
+    protected void cleanWorld() {
         for (String table : List.of("notice_acks", "incident_notices", "incident_answers", "mock_sms",
                 "assignments", "requests", "volunteer_specialities", "volunteers", "hubs")) {
             jdbc.update("DELETE FROM " + table);

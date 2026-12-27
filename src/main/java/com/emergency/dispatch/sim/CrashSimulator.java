@@ -11,7 +11,9 @@ import com.emergency.dispatch.routing.VehicleType;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** Works out what happens after each crash, on one map. Crashes do not affect each other. */
 class CrashSimulator {
@@ -52,14 +54,38 @@ class CrashSimulator {
         return scenarios.stream().map(scenario -> simulate(crash, scenario, base, ambulanceDrive, drives)).toList();
     }
 
+    /**
+     * Who accepted, after how many unanswered offers in their own search.
+     *
+     * @param volunteer  index of the volunteer whose times Meet and Direct use: the driver if there is one, or -1
+     * @param other      index of the second volunteer, or -1
+     * @param unanswered all offers that ran out
+     */
+    private record Accepted(int volunteer, int after, int other, int otherAfter, int unanswered) {
+    }
+
+    private static Accepted ask(Scenario scenario, List<SimVolunteer> volunteers, double[] drives,
+                                double responseDelay, double ambulanceArrival) {
+        if (scenario.order() == AskingOrder.ONE_AT_A_TIME) {
+            OfferRound.Outcome one = OfferRound.run(volunteers, drives, responseDelay, ambulanceArrival);
+            return new Accepted(one.volunteer(), one.unanswered(), -1, 0, one.unanswered());
+        }
+        TwoSearches.Outcome two = TwoSearches.run(volunteers, drives, responseDelay, ambulanceArrival);
+        if (two.driver() < 0) {
+            return new Accepted(two.nearest(), two.nearestAfter(), -1, 0, two.unanswered());
+        }
+        return new Accepted(two.driver(), two.driverAfter(), two.nearest() == two.driver() ? -1 : two.nearest(),
+                two.nearestAfter(), two.unanswered());
+    }
+
     private CrashResult simulate(Crash crash, Scenario scenario, AmbulanceBase base, double ambulanceDrive,
                                  double[] drives) {
         double dispatchDelay = timings.dispatchDelay() + scenario.extraDelay();
         double ambulanceArrival = dispatchDelay + ambulanceDrive;
-        OfferRound.Outcome offers = OfferRound.run(crash.volunteers().subList(0, scenario.volunteers()), drives,
+        Accepted accepted = ask(scenario, crash.volunteers().subList(0, scenario.volunteers()), drives,
                 timings.volunteerResponseDelay(), ambulanceArrival);
-        SimVolunteer volunteer = offers.volunteer() < 0 ? null : crash.volunteers().get(offers.volunteer());
-        double responseDelay = timings.volunteerResponseDelay() + offers.unanswered() * offerMinutes;
+        SimVolunteer volunteer = accepted.volunteer() < 0 ? null : crash.volunteers().get(accepted.volunteer());
+        double responseDelay = timings.volunteerResponseDelay() + accepted.after() * offerMinutes;
         CareTimings delays = new CareTimings(dispatchDelay, responseDelay, timings.decisionDelay(),
                 timings.loading(), timings.transfer(), timings.minContactGain());
 
@@ -69,31 +95,46 @@ class CrashSimulator {
         if (result.waitOption() == null) {
             return CrashResult.leftOut(crash, NO_HOSPITAL);
         }
-        Times wait = Times.of(result.waitOption());
-        Double volunteerArrival = volunteer == null || Double.isInfinite(drives[offers.volunteer()])
-                ? null : Double.valueOf(responseDelay + drives[offers.volunteer()]);
+        Double volunteerArrival = arrival(accepted.volunteer(), accepted.after(), drives);
+        Double otherArrival = arrival(accepted.other(), accepted.otherAfter(), drives);
+        // The app's calculation knows only one volunteer. The second one can only make the first help sooner.
+        Times wait = Times.of(result.waitOption()).withHelperAt(otherArrival);
         boolean transporter = volunteer != null && volunteer.tier() == Tier.TRANSPORTER;
+        boolean driverBeatsAmbulance = transporter && volunteerArrival != null && volunteerArrival < ambulanceArrival;
+        Double firstArrival = Stream.of(Optional.ofNullable(volunteerArrival), Optional.ofNullable(otherArrival))
+                .flatMap(Optional::stream).min(Comparator.naturalOrder()).orElse(null);
         boolean suggested = result.meetSuggested();
-        return new CrashResult(crash, null, base.name(), offers.unanswered(),
-                volunteer == null ? null : volunteer.tier(), volunteerArrival, ambulanceArrival,
-                group(suggested, transporter, volunteerArrival, ambulanceArrival), result.reasons(),
+        return new CrashResult(crash, null, base.name(), accepted.unanswered(),
+                volunteer == null ? null : volunteer.tier(), volunteerArrival,
+                accepted.other() < 0 ? null : crash.volunteers().get(accepted.other()).tier(), otherArrival,
+                ambulanceArrival, group(suggested, driverBeatsAmbulance, firstArrival, ambulanceArrival), result.reasons(),
                 wait,
-                suggested ? Times.of(result.meet()) : wait,
-                transporter && result.direct() != null ? Times.of(result.direct()) : wait,
+                suggested ? Times.of(result.meet()).withHelperAt(otherArrival) : wait,
+                transporter && result.direct() != null ? Times.of(result.direct()).withHelperAt(otherArrival) : wait,
                 new Times(ambulanceArrival, wait.contact(), wait.hospital()),
                 suggested ? result.meet().meetingPoint() : null,
                 suggested ? MeetingCheck.of(map.travel(), delays, base.location(), crash.place(),
                         result.meet().meetingPoint().location(), volunteerArrival) : null);
     }
 
-    static Group group(boolean suggested, boolean transporter, Double volunteerArrival, double ambulanceArrival) {
+    /** @return minutes after the report, or null without a volunteer or a road */
+    private Double arrival(int volunteer, int unanswered, double[] drives) {
+        return volunteer < 0 || Double.isInfinite(drives[volunteer]) ? null
+                : Double.valueOf(timings.volunteerResponseDelay() + unanswered * offerMinutes + drives[volunteer]);
+    }
+
+    /**
+     * @param driverBeatsAmbulance a transporter arrives before the ambulance
+     * @param firstArrival  of any volunteer, or null if there is none
+     */
+    static Group group(boolean suggested, boolean driverBeatsAmbulance, Double firstArrival, double ambulanceArrival) {
         if (suggested) {
             return Group.MEET_SUGGESTED;
         }
-        if (volunteerArrival == null || volunteerArrival >= ambulanceArrival) {
+        if (firstArrival == null || firstArrival >= ambulanceArrival) {
             return Group.NO_VOLUNTEER_COULD_HELP;
         }
-        return transporter ? Group.MEET_NO_BETTER : Group.VOLUNTEER_MAY_NOT_DRIVE;
+        return driverBeatsAmbulance ? Group.MEET_NO_BETTER : Group.VOLUNTEER_MAY_NOT_DRIVE;
     }
 
     private double minutes(GeoPoint from, GeoPoint to, VehicleType vehicle) {

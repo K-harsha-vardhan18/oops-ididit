@@ -22,16 +22,23 @@ final class SummaryPage {
     private final StringBuilder page = new StringBuilder();
     private final SimReport report;
     private final Summary main;
+    /** The same run with the old asking order, or null on the old order's own page. */
+    private final SimReport old;
 
-    private SummaryPage(SimReport report) {
+    private SummaryPage(SimReport report, SimReport old) {
         this.report = report;
+        this.old = old;
         this.main = report.main();
     }
 
-    static String write(SimReport report) {
-        SummaryPage page = new SummaryPage(report);
+    /** @param old the same run with the old asking order, or null to write the old order's own page */
+    static String write(SimReport report, SimReport old) {
+        SummaryPage page = new SummaryPage(report, old);
         page.headline();
         page.mainTable();
+        if (old != null) {
+            page.oldAndNew();
+        }
         page.whereItHelped();
         page.whereSuggested();
         page.scenarios();
@@ -42,12 +49,21 @@ final class SummaryPage {
     }
 
     private void headline() {
-        line("# Simulation results");
+        line(old != null ? "# Simulation results" : "# Simulation results: old order, one volunteer at a time");
         line("");
         line("**Everything on this page is simulated.** The crashes, volunteers and ambulance bases are made up. "
                 + "Speeds and delays are assumptions, not measurements. Nothing here was measured on a real road.");
         line("");
-        line("Written by the simulator. Do not edit by hand. How to run it: [README.md](README.md).");
+        line("Written by the simulator. Do not edit by hand. How to run it: [README.md](%sREADME.md).", up());
+        line("");
+        if (old == null) {
+            line("**These are not the current results.** The app asked one volunteer at a time until 28 December 2026. "
+                    + "They are kept to compare with [the new ones](../summary.md).");
+        } else {
+            line("Volunteers are asked as the app does it now: the nearest one, and the nearest who can drive the "
+                    + "victim, at the same time. The results with the old order, one volunteer at a time, are in "
+                    + "[%s](%ssummary.md).", AskingOrder.ONE_AT_A_TIME.folder, AskingOrder.ONE_AT_A_TIME.folder);
+        }
         line("");
         line("## Main result");
         line("");
@@ -71,7 +87,7 @@ final class SummaryPage {
                     main.directBeforeContact(), main.suggested(), percent(main.directBeforeContact(), main.suggested()));
         }
         line("- **First helper at the crash:** median %s minutes with volunteers, %s with the ambulance alone. This "
-                        + "comes from sending a volunteer at all, not from Meet.",
+                        + "comes from sending volunteers at all, not from Meet.",
                 minutes(main.options().get(Option.WAIT).firstHelper().median()),
                 minutes(main.options().get(Option.AMBULANCE_ALONE).firstHelper().median()));
         line("");
@@ -102,6 +118,9 @@ final class SummaryPage {
                 minutes(stats.hospital().median()), minutes(stats.hospital().p90())));
         line("");
         line("- **Wait:** the ambulance drives to the crash. A volunteer may arrive first and stay with the victim.");
+        if (old != null) {
+            line("- **First helper:** whoever arrives first. Meet and Direct use the times of the driver.");
+        }
         line("- **Meet:** follows the app's suggestion rule. Where Meet is not suggested, it counts as Wait.");
         line("- **Direct:** a transporter drives the victim to hospital. If no transporter accepted, it counts as "
                 + "Wait. If one accepted, it counts even when they arrive after the ambulance. It never meets a paramedic on the way, so contact is the arrival at hospital. "
@@ -121,6 +140,64 @@ final class SummaryPage {
         line("");
     }
 
+    private void oldAndNew() {
+        line("## Old and new order");
+        line("");
+        line("Both orders ran on the same crashes, volunteers and random draws. Only the order of asking differs.");
+        line("");
+        line("| Main result | Old: one at a time | New: nearest and driver |");
+        line("|---|---:|---:|");
+        Summary before = old.main();
+        compared("First helper, median minutes", minutes(helper(before).median()), minutes(helper(main).median()));
+        compared("First helper, 90th percentile", minutes(helper(before).p90()), minutes(helper(main).p90()));
+        compared("Someone who can drive the victim arrives before the ambulance",
+                percent(before.driverFirst(), before.counted()), percent(main.driverFirst(), main.counted()));
+        compared("Any volunteer arrives before the ambulance",
+                percent(anyFirst(before), before.counted()), percent(anyFirst(main), main.counted()));
+        compared("Two volunteers accepted",
+                percent(before.twoVolunteers(), before.counted()), percent(main.twoVolunteers(), main.counted()));
+        compared("Two volunteers accepted, and both arrive before the ambulance",
+                percent(before.bothBeforeAmbulance(), before.counted()),
+                percent(main.bothBeforeAmbulance(), main.counted()));
+        compared("Meet suggested", percent(before.suggested(), before.counted()),
+                percent(main.suggested(), main.counted()));
+        for (Option option : List.of(Option.WAIT, Option.MEET, Option.DIRECT)) {
+            compared("Paramedic contact with " + option.label + ", median minutes",
+                    minutes(before.options().get(option).contact().median()),
+                    minutes(main.options().get(option).contact().median()));
+            compared("Hospital with " + option.label + ", median minutes",
+                    minutes(before.options().get(option).hospital().median()),
+                    minutes(main.options().get(option).hospital().median()));
+        }
+        line("");
+        line("In all 9 scenarios:");
+        line("");
+        line("| Scenario | First helper, median: old | new | First helper, 90th pct.: old | new "
+                + "| Driver before the ambulance: old | new | Two volunteers accepted: new |");
+        line("|---|---:|---:|---:|---:|---:|---:|---:|");
+        for (int i = 0; i < report.scenarios().size(); i++) {
+            Summary was = old.scenarios().get(i);
+            Summary is = report.scenarios().get(i);
+            line("| %s | %s | %s | %s | %s | %s | %s | %s |", name(is), minutes(helper(was).median()),
+                    minutes(helper(is).median()), minutes(helper(was).p90()), minutes(helper(is).p90()),
+                    percent(was.driverFirst(), was.counted()), percent(is.driverFirst(), is.counted()),
+                    percent(is.twoVolunteers(), is.counted()));
+        }
+        line("");
+    }
+
+    private void compared(String what, String before, String now) {
+        line("| %s | %s | %s |", what, before, now);
+    }
+
+    private static Percentiles helper(Summary summary) {
+        return summary.options().get(Option.WAIT).firstHelper();
+    }
+
+    private static int anyFirst(Summary summary) {
+        return summary.counted() - summary.groups().get(Group.NO_VOLUNTEER_COULD_HELP);
+    }
+
     private void whereItHelped() {
         line("## Where Meet helped, and where it did not");
         line("");
@@ -132,9 +209,9 @@ final class SummaryPage {
         group(Group.MEET_NO_BETTER, "Meet was no better: a transporter would arrive before the ambulance, "
                 + "but the rule did not suggest Meet");
         group(Group.VOLUNTEER_MAY_NOT_DRIVE, "Meet was not possible: a helper or first aider would arrive before "
-                + "the ambulance, but may not drive the victim");
-        group(Group.NO_VOLUNTEER_COULD_HELP, "No volunteer could help: nobody accepted, or the one who accepted "
-                + "would arrive after the ambulance");
+                + "the ambulance, but may not drive the victim" + (old == null ? "" : ", and no transporter would"));
+        group(Group.NO_VOLUNTEER_COULD_HELP, "No volunteer could help: nobody accepted, or "
+                + (old == null ? "the one" : "everyone") + " who accepted would arrive after the ambulance");
         line("");
         int noBetter = main.groups().get(Group.MEET_NO_BETTER);
         if (noBetter > 0) {
@@ -193,11 +270,20 @@ final class SummaryPage {
                 + "volunteers of the higher one. Times are minutes to paramedic contact.");
         line("");
         scenarioHeader("Scenario");
-        report.scenarios().forEach(summary -> scenarioRow(summary, String.format(Locale.ROOT, "%d volunteers, %s%s",
-                summary.scenario().volunteers(), delay(summary.scenario()), summary == main ? " (**main**)" : "")));
+        report.scenarios().forEach(summary -> scenarioRow(summary, name(summary)));
         line("");
         line("Minutes to first helper and to hospital are in [summary.csv](summary.csv).");
         line("");
+    }
+
+    private String name(Summary summary) {
+        return String.format(Locale.ROOT, "%d volunteers, %s%s", summary.scenario().volunteers(),
+                delay(summary.scenario()), summary == main ? " (**main**)" : "");
+    }
+
+    /** From the page's own folder to results/. */
+    private String up() {
+        return old == null ? "../" : "";
     }
 
     private void scenarioHeader(String first) {
@@ -260,7 +346,8 @@ final class SummaryPage {
         line("## Assumptions");
         line("");
         line("The settings in the first table were fixed in section 12 of "
-                + "[docs/INTERFACES.md](../docs/INTERFACES.md) before the first run. None are measurements.");
+                + "[docs/INTERFACES.md](%s../docs/INTERFACES.md) before the first run. None are measurements.%s", up(),
+                old == null ? "" : " Later, only the order of asking changed, to follow the app.");
         line("");
         line("| Setting | Value |");
         line("|---|---|");
@@ -273,7 +360,8 @@ final class SummaryPage {
                         + "victim |", share(settings.helperShare()), share(settings.firstAiderShare()),
                 share(settings.transporterShare()));
         line("| Chance that a volunteer accepts an offer | %s |", share(settings.acceptChance()));
-        line("| Cost of each offer that is not accepted | %s minutes |", plain(report.offerMinutes()));
+        line("| Cost of each offer that is not accepted | %s minutes%s |", plain(report.offerMinutes()),
+                old == null ? "" : ", only in the search that made it");
         line("| Extra ambulance delay | %s minutes |", list(settings.extraDelays()));
         line("");
         line("The app's own settings, from `application.yml`:");
@@ -319,6 +407,10 @@ final class SummaryPage {
                         + "rule Meet out, so it would be used less often than here.",
                 "**Only this area.** Roads, bases and hospitals outside the map are ignored, and some village roads "
                         + "may be missing."));
+        if (old != null) {
+            limits.add("**Asking again is not simulated.** In the app, volunteers who do not answer are asked again "
+                    + "after 2 minutes. Here a volunteer's yes or no is fixed, so asking twice would change nothing.");
+        }
         limits.forEach(limit -> line("- %s", limit));
         line("");
         line("Road, hospital and place data © OpenStreetMap contributors, Open Database Licence (ODbL) 1.0, "

@@ -8,6 +8,8 @@ import com.emergency.dispatch.routing.TravelSpeeds;
 import com.emergency.dispatch.routing.TravelTimeService;
 import com.emergency.dispatch.routing.VehicleType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -15,7 +17,9 @@ import org.springframework.context.ApplicationContext;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Runs the whole simulator with few crashes on the real map, without web server or database. */
@@ -40,10 +44,13 @@ class SimulatorTest {
         assertTrue(first.values().stream().noneMatch(text -> text.contains("\r") || text.contains("NaN")));
     }
 
-    @Test
-    void everyCrashIsCountedOnceAndMeetFollowsTheRule() {
-        SimReport report = Simulator.simulate(context, small(1));
+    @ParameterizedTest
+    @EnumSource(AskingOrder.class)
+    void everyCrashIsCountedOnceAndMeetFollowsTheRule(AskingOrder order) {
+        SimReport report = Simulator.simulate(context, small(1)).get(order);
+        assertEquals(4, report.scenarios().size());
         for (Summary summary : report.scenarios()) {
+            assertEquals(order, summary.scenario().order());
             assertEquals(40, summary.counted() + summary.leftOutTotal());
             assertEquals(summary.counted(), summary.groups().values().stream().mapToInt(Integer::intValue).sum());
         }
@@ -63,6 +70,31 @@ class SimulatorTest {
             }
             assertEquals(result.ambulanceArrival(), result.ambulanceAloneTimes().firstHelper(), 1e-9);
         }
+    }
+
+    @Test
+    void bothOrdersUseTheSameCrashes_andOnlyTheAskingDiffers() {
+        var reports = Simulator.simulate(context, small(1));
+        List<CrashResult> old = reports.get(AskingOrder.ONE_AT_A_TIME).mainCrashes();
+        List<CrashResult> now = reports.get(AskingOrder.TWO_SEARCHES).mainCrashes();
+        int two = 0;
+        for (int i = 0; i < old.size(); i++) {
+            assertSame(old.get(i).crash(), now.get(i).crash());
+            assertEquals(old.get(i).ambulanceAloneTimes(), now.get(i).ambulanceAloneTimes());
+            assertFalse(old.get(i).twoVolunteers());
+            // Without a volunteer who accepts, nobody helps in either order.
+            assertEquals(old.get(i).tier() == null, now.get(i).tier() == null);
+
+            CrashResult result = now.get(i);
+            if (result.twoVolunteers()) {
+                two++;
+                assertEquals(Tier.TRANSPORTER, result.tier());
+                assertTrue(result.waitTimes().firstHelper() <= result.otherArrival());
+                assertTrue(result.waitTimes().firstHelper() <= result.volunteerArrival());
+            }
+        }
+        assertTrue(two > 0);
+        assertEquals(two, reports.get(AskingOrder.TWO_SEARCHES).main().twoVolunteers());
     }
 
     @Test

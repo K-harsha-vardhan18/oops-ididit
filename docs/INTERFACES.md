@@ -339,9 +339,13 @@ As in section 10.4 of `CONTRACT.md`, plus:
 
 - **Main result:** the bold values, medium density and no extra delay. It was chosen in advance and is the one the README leads with, whatever it shows.
 - The same crash points, volunteers and random draws are used for every option, so the comparison is fair.
-- Volunteers are asked one at a time: first transporters who beat the ambulance, then everyone else, each by driving time. The app did the same until it got two searches.
+- **Asking order, changed on 28 December 2026 before the new run.** Old: one volunteer at a time, first transporters who beat the ambulance, then everyone else, each by driving time. New: the two searches of section 3, side by side. Reason: the app now asks this way, and the simulator must copy the app. No other setting changed.
+- Both orders run on the same crash points, volunteers and random draws. The old results stay in `results/one-at-a-time/`, next to the new ones.
+- Both searches start together, and each unanswered offer costs 30 seconds in its own search only.
+- With two volunteers, the times of Meet and Direct count the driver, as in the app. First help is whoever arrives first.
+- Asking again is not simulated. A simulated volunteer's yes or no is fixed, so asking twice changes nothing.
 - **Meet** follows the suggestion rule, else counts as Wait. **Direct** applies when a transporter accepted, else counts as Wait.
-- **"No volunteer could help"** means nobody accepted, or the one who accepted would arrive after the ambulance.
+- **"No volunteer could help"** means nobody accepted, or everyone who accepted would arrive after the ambulance.
 - **"Meet was no better"** means a transporter arrived before the ambulance, but the rule did not suggest Meet.
 
 Checks on the main result, reported next to it:

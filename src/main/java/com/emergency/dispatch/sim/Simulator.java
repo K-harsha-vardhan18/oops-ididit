@@ -18,9 +18,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /**
  * Tests the main claim on made-up crashes. Starts only the map and the calculation, without web server or
@@ -38,24 +41,29 @@ public final class Simulator {
         try (var context = new SpringApplicationBuilder(RoutingConfig.class)
                 .web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF).logStartupInfo(false).run()) {
             Map<String, String> files = files(simulate(context, SimSettings.FIXED));
-            Files.createDirectories(folder);
             for (Map.Entry<String, String> file : files.entrySet()) {
+                Files.createDirectories(folder.resolve(file.getKey()).getParent());
                 Files.writeString(folder.resolve(file.getKey()), file.getValue()); // UTF-8
                 System.out.println("Wrote " + folder.resolve(file.getKey()));
             }
         }
     }
 
-    static Map<String, String> files(SimReport report) {
+    /** @return the text of each file, by its path inside results/ */
+    static Map<String, String> files(Map<AskingOrder, SimReport> reports) {
         Map<String, String> files = new TreeMap<>();
-        files.put("main.csv", CsvFiles.crashes(report.mainCrashes()));
-        files.put("summary.csv", CsvFiles.summary(report));
-        files.put("summary.md", SummaryPage.write(report));
-        files.put("chart.svg", Chart.draw(report.main()));
+        reports.forEach((order, report) -> {
+            files.put(order.folder + "main.csv", CsvFiles.crashes(report.mainCrashes(), order));
+            files.put(order.folder + "summary.csv", CsvFiles.summary(report));
+            files.put(order.folder + "summary.md", SummaryPage.write(report,
+                    order == AskingOrder.TWO_SEARCHES ? reports.get(AskingOrder.ONE_AT_A_TIME) : null));
+            files.put(order.folder + "chart.svg", Chart.draw(report.main()));
+        });
         return files;
     }
 
-    static SimReport simulate(ApplicationContext context, SimSettings settings) {
+    /** Runs both asking orders on the same crashes, volunteers and random draws. */
+    static Map<AskingOrder, SimReport> simulate(ApplicationContext context, SimSettings settings) {
         Binder binder = Binder.get(context.getEnvironment());
         CareTimings timings = binder.bind("dispatch.timings", CareTimings.class).get();
         double offerMinutes = binder.bind("dispatch.offer-timeout", Duration.class).get().toMillis() / 60000.0;
@@ -64,41 +72,51 @@ public final class Simulator {
         List<Crash> crashes = CrashGenerator.generate(settings, data.edges());
 
         List<Scenario> scenarios = new ArrayList<>();
-        for (int volunteers : settings.volunteerCounts()) {
-            for (int extraDelay : settings.extraDelays()) {
-                scenarios.add(new Scenario(volunteers, extraDelay));
+        for (AskingOrder order : AskingOrder.values()) {
+            for (int volunteers : settings.volunteerCounts()) {
+                for (int extraDelay : settings.extraDelays()) {
+                    scenarios.add(new Scenario(volunteers, extraDelay, order));
+                }
             }
         }
-        Scenario main = new Scenario(settings.mainVolunteers(), settings.mainExtraDelay());
+        List<Scenario> mains = Arrays.stream(AskingOrder.values())
+                .map(order -> new Scenario(settings.mainVolunteers(), settings.mainExtraDelay(), order)).toList();
         SimMap appMap = new SimMap(context.getBean(TravelTimeService.class), context.getBean(RendezvousService.class),
                 context.getBean(MapDataService.class).roadMap());
         List<List<CrashResult>> results = new CrashSimulator(appMap, timings, offerMinutes).run(crashes, scenarios);
         List<Summary> summaries = new ArrayList<>();
         for (int i = 0; i < scenarios.size(); i++) {
             Scenario scenario = scenarios.get(i);
-            String name = scenario.equals(main) ? "main"
+            String name = mains.contains(scenario) ? "main"
                     : "volunteers-" + scenario.volunteers() + "-delay-" + scenario.extraDelay();
             summaries.add(Summary.of(name, "none", scenario, results.get(i), timings.minContactGain()));
         }
 
         Nh55Crossings.Result crossings = Nh55Crossings.addTo(data);
-        Summary crossingCheck = check("check-nh55", "NH55 can be crossed at every junction",
-                SimMap.of(crossings.data(), speeds), timings, offerMinutes, crashes, main);
-        Summary speedCheck = check("check-speeds", "all speeds 20% lower",
-                SimMap.of(data, slower(speeds)), timings, offerMinutes, crashes, main);
+        List<Summary> crossingChecks = check("check-nh55", "NH55 can be crossed at every junction",
+                SimMap.of(crossings.data(), speeds), timings, offerMinutes, crashes, mains);
+        List<Summary> speedChecks = check("check-speeds", "all speeds 20% lower",
+                SimMap.of(data, slower(speeds)), timings, offerMinutes, crashes, mains);
 
-        int mainIndex = scenarios.indexOf(main);
-        return new SimReport(settings, timings, offerMinutes, speeds,
-                CrashGenerator.crashRoads(data.edges()).totalKm(), new RoadPoints(data.edges()).totalKm(),
-                crossings.added(), results.get(mainIndex), summaries.get(mainIndex), summaries,
-                List.of(crossingCheck, speedCheck));
+        Map<AskingOrder, SimReport> reports = new EnumMap<>(AskingOrder.class);
+        for (int i = 0; i < mains.size(); i++) {
+            AskingOrder order = mains.get(i).order();
+            int mainIndex = scenarios.indexOf(mains.get(i));
+            reports.put(order, new SimReport(settings, timings, offerMinutes, speeds,
+                    CrashGenerator.crashRoads(data.edges()).totalKm(), new RoadPoints(data.edges()).totalKm(),
+                    crossings.added(), results.get(mainIndex), summaries.get(mainIndex),
+                    summaries.stream().filter(summary -> summary.scenario().order() == order).toList(),
+                    List.of(crossingChecks.get(i), speedChecks.get(i))));
+        }
+        return reports;
     }
 
-    private static Summary check(String name, String change, SimMap map, CareTimings timings, double offerMinutes,
-                                 List<Crash> crashes, Scenario main) {
-        List<CrashResult> results = new CrashSimulator(map, timings, offerMinutes)
-                .run(crashes, List.of(main)).getFirst();
-        return Summary.of(name, change, main, results, timings.minContactGain());
+    /** @return one summary for each main result, in the same order */
+    private static List<Summary> check(String name, String change, SimMap map, CareTimings timings,
+                                       double offerMinutes, List<Crash> crashes, List<Scenario> mains) {
+        List<List<CrashResult>> results = new CrashSimulator(map, timings, offerMinutes).run(crashes, mains);
+        return IntStream.range(0, mains.size()).mapToObj(i ->
+                Summary.of(name, change, mains.get(i), results.get(i), timings.minContactGain())).toList();
     }
 
     /** Every speed 20% lower, for both vehicles, on and off the road. */

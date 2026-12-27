@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Everything the output files are written from.
+ * Everything the output files of one asking order are written from.
  *
  * @param mainCrashes one row per crash of the main result
- * @param scenarios   the 9 scenarios, including the main result
+ * @param scenarios   the 9 scenarios with this order, including the main result
  * @param checks      the main result again, on a changed map or with changed speeds
  * @param crashRoadKm length of the roads that crashes are spread over
  * @param addedLinks  links added across NH55 for check 1

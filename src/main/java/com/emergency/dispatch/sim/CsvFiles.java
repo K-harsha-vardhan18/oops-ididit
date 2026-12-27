@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Writes main.csv and summary.csv. The columns are explained in results/README.md. */
 final class CsvFiles {
@@ -15,7 +16,9 @@ final class CsvFiles {
     private CsvFiles() {
     }
 
-    static String crashes(List<CrashResult> results) {
+    /** The second volunteer's columns are only in the new files. The old ones keep the columns they always had. */
+    static String crashes(List<CrashResult> results, AskingOrder order) {
+        boolean two = order == AskingOrder.TWO_SEARCHES;
         StringBuilder csv = new StringBuilder();
         List<String> header = new ArrayList<>(List.of("crash", "latitude", "longitude", "road_class", "road_ref",
                 "left_out_reason", "ambulance_base", "offers_unanswered", "volunteer_tier",
@@ -27,8 +30,17 @@ final class CsvFiles {
         }
         header.addAll(List.of("meeting_point", "meeting_latitude", "meeting_longitude",
                 "ambulance_passed_or_missed", "contact_from_real_position_min"));
+        if (two) {
+            header.addAll(List.of("second_volunteer_tier", "second_volunteer_arrival_min"));
+        }
         addRow(csv, header);
-        results.forEach(result -> addRow(csv, crash(result)));
+        for (CrashResult result : results) {
+            List<String> row = crash(result);
+            if (two) {
+                row.addAll(List.of(text(result.otherTier()), minutes(result.otherArrival())));
+            }
+            addRow(csv, row);
+        }
         return csv.toString();
     }
 
@@ -72,9 +84,19 @@ final class CsvFiles {
                 "suggested_direct_hospital_sooner", "suggested_direct_before_contact",
                 "suggested_passed_or_missed",
                 "passed_or_missed_still_enough_gain", "passed_or_missed_still_some_gain"));
+        boolean two = report.main().scenario().order() == AskingOrder.TWO_SEARCHES;
+        if (two) {
+            header.addAll(List.of("two_volunteers", "two_volunteers_both_before_ambulance"));
+        }
         addRow(csv, header);
-        report.scenarios().forEach(summary -> addRow(csv, summary(summary)));
-        report.checks().forEach(summary -> addRow(csv, summary(summary)));
+        Stream.concat(report.scenarios().stream(), report.checks().stream()).forEach(summary -> {
+            List<String> row = summary(summary);
+            if (two) {
+                row.addAll(List.of(String.valueOf(summary.twoVolunteers()),
+                        String.valueOf(summary.bothBeforeAmbulance())));
+            }
+            addRow(csv, row);
+        });
         return csv.toString();
     }
 

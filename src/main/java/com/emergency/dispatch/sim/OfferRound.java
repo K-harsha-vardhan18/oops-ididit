@@ -6,7 +6,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 
-/** Offers a crash to one volunteer after another, in the order of section 3 of docs/INTERFACES.md. */
+/**
+ * The old order: offers a crash to one volunteer after another. The app asked like this before it got two searches.
+ * Kept unchanged, so that the old results can be compared with the new ones.
+ */
 final class OfferRound {
 
     /**
@@ -20,8 +23,7 @@ final class OfferRound {
     }
 
     /**
-     * Same order as DispatchService.inAskingOrder in the app: transporters who beat the ambulance first,
-     * then everyone else, each by driving time.
+     * Transporters who beat the ambulance first, then everyone else, each by driving time.
      *
      * @param drives minutes from each volunteer to the crash; infinity if there is no road
      */
