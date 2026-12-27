@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 const TABS = [
   { to: '/dispatcher', label: 'Incidents' },
   { to: '/dispatcher/sms', label: 'Text messages' },
+  { to: '/dispatcher/analytics', label: 'Analytics' },
 ]
 
 export function ConsoleTabs() {

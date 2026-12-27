@@ -49,6 +49,7 @@ The normal ambulance response never waits for a volunteer.
 | SMS | **Mock.** Messages appear in an on-screen outbox. None are sent |
 | Volunteers | **Mock.** Made-up people and phone numbers. Nobody has been recruited |
 | Ambulance bases and positions | **Mock.** Made up |
+| Analytics page | **Mock.** Shows made-up incidents, not results and not the incidents in the console. Its targets are examples that no authority has set |
 
 ### Safety
 
@@ -160,7 +161,7 @@ The team started from its own earlier project, saved at git tag `pre-hackathon`.
 | Screens | Request, volunteer and admin pages | Reporter, volunteer link, ambulance, mock dispatcher and mock SMS pages, in English and Hindi where needed |
 | Access | Open to everyone | Dispatcher PIN and one private link per person |
 | Database | PostgreSQL, installed separately | H2 inside the app. PostgreSQL is optional |
-| Analytics | Apache Superset dashboard | Removed |
+| Analytics | Apache Superset dashboard | Superset removed. A page in the console shows made-up incidents instead |
 | Evidence | None | Simulator |
 
 Test results and known gaps from before the work are in [docs/BASELINE.md](docs/BASELINE.md).
@@ -213,6 +214,8 @@ All are optional environment variables.
 | One test class | `.\mvnw.cmd test "-Dtest=DispatchServiceTest"` |
 | Simulator | `.\mvnw.cmd -q spring-boot:run "-Dspring-boot.run.main-class=com.emergency.dispatch.sim.Simulator"` |
 | Whole app as one file | `.\mvnw.cmd clean package` |
+| Checks of the analytics numbers | `npm test` in `frontend` (needs Node.js 22.6 or newer) |
+| Made-up incidents of the analytics page | `node scripts/make-analytics-sample.mjs` |
 | Submission ZIP | `powershell -ExecutionPolicy Bypass -File scripts\make-zip.ps1` |
 | Work on the pages | `.\mvnw.cmd spring-boot:run`, then `npm ci` and `npm run dev` in `frontend` (needs Node.js 20 or newer), and open http://localhost:5173 |
 
@@ -229,6 +232,7 @@ To follow the demo, or to test on a phone, see [docs/DEMO.md](docs/DEMO.md).
 | Roads and hospitals around Rairakhol, Odisha, including part of NH55 | © OpenStreetMap contributors | [Open Database License (ODbL)](https://www.openstreetmap.org/copyright) |
 | Online map images behind the roads, when there is internet | OpenStreetMap, under its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) | Credit shown on the map |
 | Volunteers, phone numbers, ambulance bases | Made up for the demo | – |
+| Incidents on the analytics page | Made up. Minutes are taken from the simulated crashes in `results/main.csv`; dates, alerts and the growth in volunteers are invented | – |
 
 The roads were downloaded on 25 December 2026: 909 junctions and road ends, 1,081 stretches and 759 km of road. Tracks and paths were left out, and so were roads that do not connect to the rest inside the area. There are 6 hospitals, 8 place names and 3 made-up ambulance bases, each beside a government hospital near NH55. Details are in [data/map/README.md](data/map/README.md).
 

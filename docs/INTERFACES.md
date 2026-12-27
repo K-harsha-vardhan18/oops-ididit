@@ -257,6 +257,7 @@ Road speeds are in `travel-speeds.yml` (P2). Test settings are in `src/test/reso
 | `/dispatcher` | `IncidentListPage` | Dispatcher (MOCK, PIN) |
 | `/dispatcher/incidents/:id` | `IncidentPage` | Dispatcher (MOCK, PIN) |
 | `/dispatcher/sms` | `SmsOutboxPage` | Dispatcher (MOCK, PIN) |
+| `/dispatcher/analytics` | `AnalyticsPage` | Dispatcher (MOCK, PIN). Made-up incidents that come with the page; it asks the server for nothing |
 | `/admin/volunteers`, `/admin/hubs` | existing pages | Dispatcher (PIN) |
 
 Old addresses: `/user/request` leads to `/accident`; every other unknown address leads to `/`.
