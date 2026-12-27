@@ -98,7 +98,7 @@ function Incident({ id }: { id: number }) {
             }}
           />
           <PeoplePanel detail={detail} />
-          <NoticesPanel notices={detail.notices} />
+          <NoticesPanel detail={detail} />
         </div>
         <div className="space-y-5">
           <DecisionPanel

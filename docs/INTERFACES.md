@@ -135,7 +135,7 @@ A changed location or volunteer always goes back to `STAY`. The app never sends 
 
 Pages choose the wording for their own party: for `notice.meet` the reporter page shows `notice.meet.reporter` and the ambulance page `notice.meet.ambulance`; for `notice.stay` the ambulance page shows `notice.stay.ambulance`.
 
-Only the driver is told to drive. For the other volunteer, the server replaces `notice.meet` with `notice.meet.other` and leaves out the meeting point and the route.
+Only the driver is told to drive. For the other volunteer, the server replaces `notice.meet` with `notice.meet.other` and leaves out the meeting point and the route. Their page also hides "Victim handed over" and the duties, because a transporter's duties mention driving to the meeting point.
 
 ## 6. Endpoints
 

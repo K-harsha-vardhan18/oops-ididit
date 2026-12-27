@@ -1,10 +1,10 @@
-import type { AckView, DispatcherNoticeView } from '../../types/incident'
+import type { AckView, DispatcherNoticeView, IncidentDetail } from '../../types/incident'
 import { ackLabel, formatTime, NOTICE_LABEL } from '../../utils/labels'
 import { Panel } from '../ui'
 import { AlertTag } from './AlertTag'
 
-export function NoticesPanel({ notices }: { notices: DispatcherNoticeView[] }) {
-  const [newest, ...older] = notices.toSorted((a, b) => b.id - a.id)
+export function NoticesPanel({ detail }: { detail: IncidentDetail }) {
+  const [newest, ...older] = detail.notices.toSorted((a, b) => b.id - a.id)
   if (!newest) return null
   return (
     <Panel title="Who has acknowledged">
@@ -15,8 +15,8 @@ export function NoticesPanel({ notices }: { notices: DispatcherNoticeView[] }) {
         <tbody>
           {newest.acks.map((ack) => (
             <tr key={`${ack.party} ${ack.offerId}`} className="border-t border-slate-800">
-              <th scope="row" className="w-32 py-2 font-medium">
-                {ackLabel(ack)}
+              <th scope="row" className="w-1/2 py-2 pr-3 font-medium">
+                {ackLabel(ack, detail.offers)}
               </th>
               <td className="py-2">
                 <AckState ack={ack} />
@@ -51,7 +51,7 @@ function NoticeTitle({ notice }: { notice: DispatcherNoticeView }) {
   )
 }
 
-function AckState({ ack }: { ack: AckView }) {
+export function AckState({ ack }: { ack: AckView }) {
   if (ack.acknowledgedAt) return <>&quot;Got it&quot; at {formatTime(ack.acknowledgedAt)}</>
   if (ack.overdue) return <AlertTag>Overdue: not acknowledged</AlertTag>
   return <span className="text-slate-300">Waiting for &quot;Got it&quot;</span>

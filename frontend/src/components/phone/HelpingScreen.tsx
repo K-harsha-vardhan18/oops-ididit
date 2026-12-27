@@ -71,7 +71,8 @@ export function HelpingScreen({ t, token, view, answers, busy, onAction, onCance
           {!goSomewhere && map}
         </>
       )}
-      <Duties t={t} view={view} />
+      {/* The duties of a transporter mention driving to the meeting point. */}
+      {!otherIsDriving && <Duties t={t} view={view} />}
       {arrived && !otherIsDriving && (
         <ConfirmButton
           t={t}

@@ -14,16 +14,20 @@ import type {
   VolunteerView,
 } from '../../types/incident'
 import {
-  acceptedOffer,
+  acceptedOffers,
+  ackKey,
   activeOffer,
   baseOf,
   currentAnswer,
   currentNotice,
+  isClosed,
   isOverdue,
   isWorse,
   meetBlockers,
+  meetDriver,
   noticesOf,
   offersOf,
+  ownAnswers,
   positionOf,
   volunteerOf,
 } from './dispatch'
@@ -39,32 +43,46 @@ const answerView = (answer: MockAnswer): AnswerView => ({
   question: answer.question,
   value: answer.value,
   source: answer.source,
-  offerId: null,
+  offerId: answer.offerId,
   answeredAt: answer.answeredAt,
   receivedAt: iso(answer.receivedAt),
   worse: isWorse(answer.question, answer.value),
   seenByDispatcher: answer.seen,
 })
 
+const currentAnswers = (state: MockState, incident: MockIncident) =>
+  QUESTIONS.flatMap((question) => {
+    const answer = currentAnswer(state, incident, question)
+    return answer ? [answerView(answer)] : []
+  })
+
 const answersOf = (state: MockState, incident: MockIncident) =>
   state.answers.filter((a) => a.incidentId === incident.id)
 
-function noticeView(state: MockState, incident: MockIncident, party: PartyRole): NoticeView {
+/** @param offer the volunteer's offer, or null for the reporter and the ambulance */
+function noticeView(
+  state: MockState,
+  incident: MockIncident,
+  party: PartyRole,
+  offer: MockOffer | null = null,
+): NoticeView {
   const notice = currentNotice(state, incident)
+  // Only the driver is told to drive, and where to.
+  const otherIsDriving = notice.instruction === 'MEET' && offer !== null && !offer.forDriver
   return {
     id: notice.id,
     kind: notice.kind,
     instruction: notice.instruction,
-    messageKey: notice.messageKey,
-    meetingPoint: notice.meetingPoint,
+    messageKey: otherIsDriving ? 'notice.meet.other' : notice.messageKey,
+    meetingPoint: otherIsDriving ? null : notice.meetingPoint,
     createdAt: iso(notice.createdAt),
-    acknowledged: notice.acks[party] !== undefined,
+    acknowledged: notice.acks[ackKey(party, offer)] !== undefined,
   }
 }
 
 function searchState(state: MockState, incident: MockIncident): VolunteerSearchState {
-  const accepted = acceptedOffer(state, incident)
-  if (accepted) return accepted.arrivedAt ? 'ARRIVED' : 'ON_THE_WAY'
+  const accepted = acceptedOffers(state, incident)
+  if (accepted.length) return accepted.some((o) => o.arrivedAt) ? 'ARRIVED' : 'ON_THE_WAY'
   if (!incident.location) return 'WAITING_FOR_LOCATION'
   return incident.status === 'UNASSIGNED' ? 'NONE_FOUND' : 'SEARCHING'
 }
@@ -92,7 +110,7 @@ export function volunteerView(
   const waiting = offer.status === 'ASSIGNED'
   const accepted = offer.status === 'ACCEPTED'
   const position = positionOf(volunteer)
-  const notice = accepted ? noticeView(state, incident, 'VOLUNTEER') : null
+  const notice = accepted ? noticeView(state, incident, 'VOLUNTEER', offer) : null
   return {
     status: offer.status,
     expiresAt: waiting ? iso(offer.expiresAt) : null,
@@ -105,10 +123,8 @@ export function volunteerView(
         : null,
     incidentLocation: accepted ? incident.location : null,
     arrivedAt: isoOrNull(offer.arrivedAt),
-    answers: accepted ? answersOf(state, incident).map(answerView) : [],
-    ownAnswers: accepted
-      ? answersOf(state, incident).filter((a) => a.source === 'VOLUNTEER').map(answerView)
-      : [],
+    answers: accepted ? currentAnswers(state, incident) : [],
+    ownAnswers: accepted ? ownAnswers(state, offer).map(answerView) : [],
     victimWorseReported: accepted && incident.victimWorseAt !== null,
     victimWorseSeen: accepted && incident.victimWorseSeenAt !== null,
     notice,
@@ -136,10 +152,15 @@ export function ambulanceView(state: MockState, incident: MockIncident): Ambulan
 
 // ---- Dispatcher ----
 
-function partiesOf(state: MockState, incident: MockIncident): PartyRole[] {
-  return acceptedOffer(state, incident)
-    ? ['REPORTER', 'VOLUNTEER', 'AMBULANCE']
-    : ['REPORTER', 'AMBULANCE']
+function partiesOf(
+  state: MockState,
+  incident: MockIncident,
+): { party: PartyRole; offer: MockOffer | null }[] {
+  return [
+    { party: 'REPORTER', offer: null },
+    ...acceptedOffers(state, incident).map((offer) => ({ party: 'VOLUNTEER' as const, offer })),
+    { party: 'AMBULANCE', offer: null },
+  ]
 }
 
 function dispatcherNotice(
@@ -154,12 +175,12 @@ function dispatcherNotice(
     messageKey: notice.messageKey,
     meetingPoint: notice.meetingPoint,
     createdAt: iso(notice.createdAt),
-    acks: partiesOf(state, incident).map((party) => ({
+    acks: partiesOf(state, incident).map(({ party, offer }) => ({
       party,
-      offerId: null,
-      volunteerName: null,
-      acknowledgedAt: isoOrNull(notice.acks[party] ?? null),
-      overdue: isOverdue(state, incident, notice, party),
+      offerId: offer?.id ?? null,
+      volunteerName: offer && volunteerOf(state, offer).name,
+      acknowledgedAt: isoOrNull(notice.acks[ackKey(party, offer)] ?? null),
+      overdue: isOverdue(state, incident, notice, party, offer),
     })),
   }
 }
@@ -177,15 +198,18 @@ export function summaryView(state: MockState, incident: MockIncident): IncidentS
     instruction: notice.instruction,
     breathingAlert: breathing ? isWorse('BREATHING', breathing.value) : false,
     victimWorseAlert: incident.victimWorseAt !== null && incident.victimWorseSeenAt === null,
-    unacknowledgedAlert: partiesOf(state, incident).some((party) =>
-      isOverdue(state, incident, notice, party),
+    unacknowledgedAlert: partiesOf(state, incident).some(({ party, offer }) =>
+      isOverdue(state, incident, notice, party, offer),
     ),
     // Not simulated here; the server works these out.
     meetProblemAlert: false,
     reporterWorseAlert: false,
-    // Simplified: the mock does not ask again after a pause, so this lasts until someone new is asked.
-    noVolunteerAlert: incident.status === 'UNASSIGNED',
-    noDriverFound: false,
+    noVolunteerAlert: incident.everyoneAsked && !isClosed(incident),
+    noDriverFound:
+      incident.status === 'ASSIGNED' &&
+      incident.location !== null &&
+      !activeOffer(state, incident, 'DRIVER') &&
+      !meetDriver(state, incident),
   }
 }
 
@@ -200,8 +224,8 @@ function offerView(state: MockState, offer: MockOffer): OfferView {
     language: volunteer.language,
     status: offer.status,
     selfRequested: offer.selfRequested,
-    forNearest: true,
-    forDriver: volunteer.tier === 'TRANSPORTER',
+    forNearest: offer.forNearest,
+    forDriver: offer.forDriver,
     linkPath: `/v/${offer.token}`,
     offeredAt: iso(offer.offeredAt),
     expiresAt: iso(offer.expiresAt),
@@ -211,10 +235,7 @@ function offerView(state: MockState, offer: MockOffer): OfferView {
 }
 
 export function detailView(state: MockState, incident: MockIncident): IncidentDetail {
-  // Not simulated yet: the mock asks one volunteer at a time, who counts for both searches.
-  const active = activeOffer(state, incident)
-  const activeView = active ? offerView(state, active) : null
-  const driver = activeView?.forDriver ? activeView : null
+  const viewOf = (offer: MockOffer | undefined) => (offer ? offerView(state, offer) : null)
   return {
     summary: summaryView(state, incident),
     reporterPhone: incident.reporterPhone,
@@ -223,14 +244,11 @@ export function detailView(state: MockState, incident: MockIncident): IncidentDe
     ambulanceLinkPath: `/a/${incident.ambulanceToken}`,
     ambulanceBase: baseOf(incident),
     answers: answersOf(state, incident).map(answerView),
-    currentAnswers: QUESTIONS.flatMap((question) => {
-      const answer = currentAnswer(state, incident, question)
-      return answer ? [answerView(answer)] : []
-    }),
+    currentAnswers: currentAnswers(state, incident),
     offers: offersOf(state, incident).map((offer) => offerView(state, offer)),
-    nearest: activeView,
-    driver,
-    meetDriver: driver?.status === 'ACCEPTED' ? driver : null,
+    nearest: viewOf(activeOffer(state, incident, 'NEAREST')),
+    driver: viewOf(activeOffer(state, incident, 'DRIVER')),
+    meetDriver: viewOf(meetDriver(state, incident)),
     notices: noticesOf(state, incident).map((n) => dispatcherNotice(state, incident, n)),
     meetBlockers: meetBlockers(state, incident),
     spineInjuryAssumed: true,

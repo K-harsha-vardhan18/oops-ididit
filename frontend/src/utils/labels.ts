@@ -4,6 +4,7 @@ import type {
   AnswerValue,
   MeetBlocker,
   NotSuggestedReason,
+  OfferView,
   PartyRole,
   QuestionKey,
   Tier,
@@ -30,9 +31,17 @@ export const PARTY_LABEL: Record<PartyRole, string> = {
   AMBULANCE: 'Ambulance',
 }
 
-/** Two volunteers can be on one incident, so they are named. */
-export const ackLabel = (ack: AckView) =>
-  ack.volunteerName ? `${PARTY_LABEL[ack.party]} ${ack.volunteerName}` : PARTY_LABEL[ack.party]
+/** Which of the two searches a volunteer was asked for. */
+export function searchLabel(offer: OfferView): string {
+  if (offer.forNearest && offer.forDriver) return 'Nearest and driver'
+  return offer.forDriver ? 'Driver' : 'Nearest'
+}
+
+/** Two volunteers can be on one incident, so they are named, with the reason they were asked. */
+export function ackLabel(ack: AckView, offers: OfferView[]): string {
+  const offer = offers.find((o) => o.id === ack.offerId)
+  return offer ? `${searchLabel(offer)}: ${offer.volunteerName}` : PARTY_LABEL[ack.party]
+}
 
 export const TIER_LABEL: Record<Tier, string> = {
   HELPER: 'Helper',

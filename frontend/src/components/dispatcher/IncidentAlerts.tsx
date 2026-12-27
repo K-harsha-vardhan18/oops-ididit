@@ -67,7 +67,7 @@ export function IncidentAlerts({ detail, onWorseSeen }: IncidentAlertsProps) {
         {late && late.length > 0 && (
           <Alert title="Instruction not acknowledged">
             No &quot;Got it&quot; within the time limit from:{' '}
-            {late.map(ackLabel).join(', ')}. Call them.
+            {late.map((ack) => ackLabel(ack, detail.offers)).join(', ')}. Call them.
           </Alert>
         )}
       </div>

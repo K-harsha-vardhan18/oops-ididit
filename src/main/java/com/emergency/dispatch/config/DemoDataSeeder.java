@@ -37,11 +37,12 @@ public class DemoDataSeeder implements ApplicationRunner {
         Hub handapa = hub("Demo hub Handapa", 20.951, 84.686);
         Hub rairakhol = hub("Demo hub Rairakhol", 21.074, 84.340);
 
-        // The first driver is close to the crash place used in docs/DEMO.md. The unverified one is even
-        // closer, to show that they are never asked.
+        // At the crash place used in docs/DEMO.md, the first aider is the nearest volunteer and the first driver
+        // is the nearest who can drive, so both are asked. The unverified driver is closer than both, to show
+        // that they are never asked.
         volunteer("Demo Driver One", 1, handapa, 20.91821, 84.48887, Tier.TRANSPORTER, Language.EN, true);
         volunteer("Demo Driver Two", 2, rairakhol, 21.07386, 84.34026, Tier.TRANSPORTER, Language.HI, true);
-        volunteer("Demo First Aider", 3, handapa, 20.95635, 84.47185, Tier.FIRST_AIDER, Language.EN, true);
+        volunteer("Demo First Aider", 3, handapa, 20.90002, 84.49183, Tier.FIRST_AIDER, Language.EN, true);
         volunteer("Demo Helper", 4, handapa, 20.95103, 84.68658, Tier.HELPER, Language.HI, true);
         volunteer("Demo Unverified Driver", 5, handapa, 20.90240, 84.49109, Tier.TRANSPORTER, Language.EN, false);
     }

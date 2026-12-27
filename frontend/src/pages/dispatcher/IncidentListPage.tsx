@@ -82,7 +82,10 @@ function IncidentRow({ incident }: { incident: IncidentSummary }) {
         {incident.location ? formatPlace(incident.location) : 'Not known'}
       </td>
       <td className="py-2.5 pr-4">{INCIDENT_LABEL[incident.status]}</td>
-      <td className="py-2.5 pr-4">{closed ? '–' : SEARCH_LABEL[incident.volunteer]}</td>
+      <td className="py-2.5 pr-4">
+        {closed ? '–' : SEARCH_LABEL[incident.volunteer]}
+        {incident.noDriverFound && ', no driver found'}
+      </td>
       <td className="py-2.5 pr-4">{incident.instruction === 'MEET' ? 'Meet' : 'Stay'}</td>
       <td className="space-x-1 py-2">
         {incident.meetProblemAlert && <AlertTag>Meet: check now</AlertTag>}

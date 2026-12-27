@@ -13,7 +13,7 @@ type OptionName = 'WAIT' | 'MEET' | 'DIRECT'
 
 const OPTIONS: { name: OptionName; label: string; note: string }[] = [
   { name: 'WAIT', label: 'Wait', note: 'the ambulance drives to the accident' },
-  { name: 'MEET', label: 'Meet', note: 'the volunteer drives toward the ambulance' },
+  { name: 'MEET', label: 'Meet', note: 'the driver takes the victim toward the ambulance' },
   { name: 'DIRECT', label: 'Direct', note: 'comparison only, never an instruction' },
 ]
 
@@ -36,6 +36,7 @@ export function OptionsPanel({ detail, options }: OptionsPanelProps) {
   const [shown, setShown] = useState<OptionName>('WAIT')
   const comparison = options?.comparison
   const option = comparison ? pick(comparison, shown) : null
+  const { nearest, driver } = detail
 
   return (
     <Panel
@@ -51,6 +52,12 @@ export function OptionsPanel({ detail, options }: OptionsPanelProps) {
             : 'The times appear when the place of the accident is known.'}
         </p>
       )}
+      {comparison && nearest && driver && nearest.id !== driver.id && (
+        <p className="mb-4 text-sm text-slate-300">
+          The times count only the driver, {driver.volunteerName}. The nearest volunteer,{' '}
+          {nearest.volunteerName}, can be there sooner.
+        </p>
+      )}
       <BaseMap
         label={`Map showing ${shown.toLowerCase()}`}
         places={placesOf(detail, option, shown)}
@@ -59,7 +66,7 @@ export function OptionsPanel({ detail, options }: OptionsPanelProps) {
       />
       <p className="mt-2 flex flex-wrap gap-x-6 text-xs text-slate-300">
         <LineKey color={VOLUNTEER_COLOR} dashed>
-          Volunteer&apos;s vehicle
+          Driver&apos;s vehicle
         </LineKey>
         <LineKey color={AMBULANCE_COLOR}>Ambulance</LineKey>
       </p>

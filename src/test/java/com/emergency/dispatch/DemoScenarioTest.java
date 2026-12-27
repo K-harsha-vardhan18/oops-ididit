@@ -1,6 +1,5 @@
 package com.emergency.dispatch;
 
-import com.emergency.dispatch.repository.AssignmentRepository;
 import com.emergency.dispatch.repository.HelpRequestRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,18 +29,22 @@ class DemoScenarioTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper json;
     @Autowired private HelpRequestRepository incidents;
-    @Autowired private AssignmentRepository offers;
 
     @Test
     void meetIsSuggestedAtTheDemoPlace_andReachesEveryone() throws Exception {
         String reporter = raise(20.90441, 84.49491);
         Long id = incidents.findIdByReporterToken(reporter).orElseThrow();
 
-        // The unverified driver is nearer, but is never asked.
-        JsonNode offer = send("GET", "/api/dispatcher/incidents/" + id, null).get("driver");
-        assertEquals("Demo Driver One", offer.get("volunteerName").asText(), offer::toPrettyString);
-        String volunteer = "/api/volunteer/" + offers.findByRequestId(id).getFirst().getToken();
+        // Two people are asked together. The unverified driver is nearer than both, but is never asked.
+        JsonNode detail = send("GET", "/api/dispatcher/incidents/" + id, null);
+        assertEquals(2, detail.get("offers").size());
+        assertEquals("Demo First Aider", detail.at("/nearest/volunteerName").asText());
+        assertEquals("Demo Driver One", detail.at("/driver/volunteerName").asText());
+        String firstAider = "/api" + detail.at("/nearest/linkPath").asText().replace("/v/", "/volunteer/");
+        String volunteer = "/api" + detail.at("/driver/linkPath").asText().replace("/v/", "/volunteer/");
+        send("POST", firstAider + "/accept", null);
         send("POST", volunteer + "/accept", null);
+        send("POST", firstAider + "/arrived", null);
         send("POST", volunteer + "/arrived", null);
         for (String answer : new String[]{"REACTS:YES", "BREATHING:YES", "BLEEDING:NO", "TRAPPED:NO"}) {
             send("POST", volunteer + "/answers", """
@@ -58,6 +61,8 @@ class DemoScenarioTest {
         String ambulance = "/api/ambulance/" + incidents.findById(id).orElseThrow().getAmbulanceToken();
         assertEquals("MEET", send("GET", "/api/reporter/" + reporter, null).at("/notice/instruction").asText());
         assertFalse(send("GET", volunteer, null).get("routeToMeetingPoint").isEmpty());
+        assertEquals("notice.meet", send("GET", volunteer, null).at("/notice/messageKey").asText());
+        assertEquals("notice.meet.other", send("GET", firstAider, null).at("/notice/messageKey").asText());
         assertEquals(comparison.at("/meet/meetingPoint/label").asText(),
                 send("GET", ambulance, null).at("/notice/meetingPoint/label").asText());
     }

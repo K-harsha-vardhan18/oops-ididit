@@ -24,6 +24,9 @@ export function MeetConfirm({
   const [voice, setVoice] = useState(false)
   const [sure, setSure] = useState(false)
   const wait = comparison.waitOption
+  const notDriving = [detail.nearest, detail.driver].find(
+    (offer) => offer?.status === 'ACCEPTED' && offer.id !== detail.meetDriver?.id,
+  )
 
   return (
     <div
@@ -35,6 +38,7 @@ export function MeetConfirm({
         Confirm Meet: {detail.meetDriver?.volunteerName} drives the victim to{' '}
         {meet.meetingPoint?.label}
       </p>
+      {notDriving && <p>{notDriving.volunteerName} is told that they are not driving.</p>}
       <p>
         Paramedic after about {Math.round(meet.paramedicContactMinutes)} minutes
         {wait && ` instead of ${Math.round(wait.paramedicContactMinutes)}`}.

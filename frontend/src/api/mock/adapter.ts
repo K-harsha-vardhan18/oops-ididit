@@ -111,7 +111,7 @@ function saveVolunteer(state: MockState, saved: Volunteer): Result {
   state.volunteers = [...state.volunteers.filter((v) => v.id !== saved.id), saved].toSorted(
     (a, b) => a.id - b.id,
   )
-  dispatch.retryUnassigned(state)
+  dispatch.searchForAll(state, saved.id)
   return { data: saved }
 }
 
@@ -140,7 +140,7 @@ const ENDPOINTS: Endpoint[] = [
   endpoint(
     'post',
     /^\/reporter\/([^/]+)\/answers$/,
-    reporter((state, incident, body) => dispatch.addAnswer(state, incident, 'REPORTER', body)),
+    reporter((state, incident, body) => dispatch.addAnswer(state, incident, null, body)),
   ),
   endpoint(
     'post',
@@ -167,7 +167,7 @@ const ENDPOINTS: Endpoint[] = [
     /^\/volunteer\/([^/]+)\/answers$/,
     volunteer((state, incident, offer, body) => {
       if (offer.status !== 'ACCEPTED') throw new MockError(409, 'OFFER_CLOSED', 'Not accepted')
-      dispatch.addAnswer(state, incident, 'VOLUNTEER', body)
+      dispatch.addAnswer(state, incident, offer, body)
     }),
   ),
   endpoint(
@@ -178,8 +178,8 @@ const ENDPOINTS: Endpoint[] = [
   endpoint(
     'post',
     /^\/volunteer\/([^/]+)\/acks$/,
-    volunteer((state, incident, _offer, body) =>
-      dispatch.acknowledge(state, incident, 'VOLUNTEER', body.noticeId),
+    volunteer((state, incident, offer, body) =>
+      dispatch.acknowledge(state, incident, dispatch.ackKey('VOLUNTEER', offer), body.noticeId),
     ),
   ),
   endpoint('post', /^\/volunteer\/([^/]+)\/cancel$/, volunteer(dispatch.volunteerCancels)),
@@ -260,7 +260,7 @@ function answer(config: InternalAxiosRequestConfig): Result {
     if (!match) continue
     const body = config.data ? JSON.parse(config.data as string) : undefined
     const state = loadState()
-    dispatch.expireLateOffers(state)
+    dispatch.checkOffers(state)
     const result = handle(state, decodeURIComponent(match[1] ?? ''), body)
     saveState(state)
     return result

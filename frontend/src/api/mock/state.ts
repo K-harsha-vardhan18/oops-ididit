@@ -9,14 +9,13 @@ import type {
   Language,
   MeetingPoint,
   NoticeKind,
-  PartyRole,
   QuestionKey,
   SmsView,
   Tier,
 } from '../../types/incident'
 import type { AssignmentStatus, Hub, RequestStatus, Volunteer } from '../../types'
 
-const STATE_KEY = 'mock_api_state'
+const STATE_KEY = 'mock_api_state_2'
 /** Set to "true" in localStorage to act as if the server cannot be reached. */
 const OFFLINE_KEY = 'mock_api_offline'
 
@@ -34,6 +33,9 @@ export interface MockIncident {
   victimWorseAt: number | null
   victimWorseSeenAt: number | null
   cancelReason: string | null
+  /** Start of the current round of asking again, for each search. */
+  roundSince: { NEAREST: number | null; DRIVER: number | null }
+  everyoneAsked: boolean
 }
 
 export interface MockOffer {
@@ -46,7 +48,11 @@ export interface MockOffer {
   expiresAt: number
   acceptedAt: number | null
   arrivedAt: number | null
+  closedAt: number | null
   selfRequested: boolean
+  /** The searches this offer counts for: one or both. */
+  forNearest: boolean
+  forDriver: boolean
 }
 
 export interface MockAnswer {
@@ -55,6 +61,7 @@ export interface MockAnswer {
   question: QuestionKey
   value: AnswerValue
   source: AnswerSource
+  offerId: number | null
   answeredAt: string | null
   receivedAt: number
   seen: boolean
@@ -68,7 +75,8 @@ export interface MockNotice {
   messageKey: string
   meetingPoint: MeetingPoint | null
   createdAt: number
-  acks: Partial<Record<PartyRole, number>>
+  /** By ackKey() in dispatch.ts. */
+  acks: Record<string, number>
 }
 
 export interface MockState {
@@ -82,7 +90,8 @@ export interface MockState {
   hubs: Hub[]
 }
 
-// The same made-up people as DemoDataSeeder on the server.
+// The same made-up people as DemoDataSeeder on the server, at places on the mock map. For the demo place, the
+// first aider is the nearest and Driver One is the nearest who can drive. The unverified one is never asked.
 function demoVolunteer(
   id: number,
   name: string,
@@ -124,11 +133,11 @@ function startState(): MockState {
     sms: [],
     hubs: [west, east],
     volunteers: [
-      demoVolunteer(1, 'Demo Driver One', west, at(21.0, 84.44), 'TRANSPORTER', 'EN', true),
-      demoVolunteer(2, 'Demo Driver Two', east, at(20.94, 84.53), 'TRANSPORTER', 'HI', true),
-      demoVolunteer(3, 'Demo First Aider', west, at(21.06, 84.35), 'FIRST_AIDER', 'EN', true),
+      demoVolunteer(1, 'Demo Driver One', east, at(20.932, 84.546), 'TRANSPORTER', 'EN', true),
+      demoVolunteer(2, 'Demo Driver Two', west, at(21.071, 84.341), 'TRANSPORTER', 'HI', true),
+      demoVolunteer(3, 'Demo First Aider', east, at(20.87, 84.525), 'FIRST_AIDER', 'EN', true),
       demoVolunteer(4, 'Demo Helper', east, at(20.962, 84.47), 'HELPER', 'HI', true),
-      demoVolunteer(5, 'Demo Unverified Driver', west, at(21.005, 84.435), 'TRANSPORTER', 'EN', false),
+      demoVolunteer(5, 'Demo Unverified Driver', east, at(20.9, 84.52), 'TRANSPORTER', 'EN', false),
     ],
   }
 }
