@@ -47,7 +47,7 @@ export function MetricTiles({ metrics, selected, onSelect }: MetricTilesProps) {
                     </span>
                   )}
                 </span>
-                <span className="mt-1 block h-4 text-xs text-slate-400">
+                <span className="mt-1 block h-4 text-xs whitespace-nowrap text-slate-400">
                   {change && (
                     <>
                       <ChangeText change={change} /> {change.compares && 'vs prior'}
@@ -78,7 +78,7 @@ function Sparkline({ buckets, active }: { buckets: Bucket[]; active: boolean }) 
   return (
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className={`hidden w-24 shrink-0 sm:block ${active ? 'text-sky-400' : 'text-slate-500'}`}
+      className={`hidden w-24 shrink-0 sm:block lg:hidden xl:block ${active ? 'text-sky-400' : 'text-slate-500'}`}
       aria-hidden
     >
       {runs(buckets).map((run) => (
