@@ -15,6 +15,7 @@ function mainText(party: PartyRole, notice: NoticeView | null): NoticeText {
   if (notice.kind === 'CANCELLED') return { main: 'notice.cancelled', reason: null }
   if (notice.instruction === 'MEET') {
     if (ambulance) return { main: 'notice.meet.ambulance', reason: null }
+    if (notice.messageKey === 'notice.meet.other') return { main: 'notice.meet.other', reason: null }
     return { main: party === 'REPORTER' ? 'notice.meet.reporter' : 'notice.meet', reason: null }
   }
   switch (notice.messageKey) {

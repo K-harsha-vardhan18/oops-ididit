@@ -32,7 +32,7 @@ export function MeetConfirm({
       className="mt-4 space-y-3 rounded-md border-2 border-amber-400 p-4 text-sm"
     >
       <p className="text-base font-semibold">
-        Confirm Meet: {detail.activeOffer?.volunteerName} drives the victim to{' '}
+        Confirm Meet: {detail.meetDriver?.volunteerName} drives the victim to{' '}
         {meet.meetingPoint?.label}
       </p>
       <p>
@@ -51,7 +51,7 @@ export function MeetConfirm({
         I have confirmed these answers by voice on the phone.
       </Check>
       <Check checked={sure} onChange={setSure}>
-        I decide that the volunteer moves the victim to the meeting point.
+        I decide that this volunteer moves the victim to the meeting point.
       </Check>
       <div className="flex gap-3 pt-1">
         <Button look="primary" disabled={busy || !voice || !sure} onClick={onSend}>

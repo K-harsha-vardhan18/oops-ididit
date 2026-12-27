@@ -28,11 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Notices everyone on an incident must acknowledge. The rules are in section 5 of docs/INTERFACES.md. */
 @Service
@@ -75,21 +76,27 @@ public class NoticeService {
         }
         noticeRepository.save(notice.build());
 
-        // The volunteer's page may be closed, so also "send" a message.
-        acceptedOffer(incident.getId()).ifPresent(smsService::sendChanged);
+        // The volunteers' pages may be closed, so also "send" a message.
+        assignmentRepository.findByRequestIdAndStatusIn(incident.getId(), Set.of(AssignmentStatus.ACCEPTED))
+                .forEach(smsService::sendChanged);
     }
 
-    /** The caller must hold the incident lock. Tapping twice is harmless. */
+    /**
+     * The caller must hold the incident lock. Tapping twice is harmless.
+     *
+     * @param offer the volunteer's offer, or null for the reporter and the ambulance
+     */
     @Transactional
-    public void acknowledge(HelpRequest incident, PartyRole party, Long noticeId) {
+    public void acknowledge(HelpRequest incident, PartyRole party, Assignment offer, Long noticeId) {
         IncidentNotice current = current(incident.getId())
                 .filter(notice -> notice.getId().equals(noticeId))
                 .orElseThrow(() -> new BusinessException("There is a newer notice. Read it first.",
                         HttpStatus.CONFLICT, ErrorCodes.NOTICE_OUTDATED));
-        if (!ackRepository.existsByNoticeIdAndParty(current.getId(), party)) {
+        if (!hasAcknowledged(current, party, offer)) {
             ackRepository.save(NoticeAck.builder()
                     .notice(current)
                     .party(party)
+                    .offerId(ackKey(offer))
                     .acknowledgedAt(clock.instant())
                     .build());
         }
@@ -99,20 +106,45 @@ public class NoticeService {
         return noticeRepository.findFirstByRequestIdOrderByIdDesc(incidentId);
     }
 
-    /** The current notice as one party sees it, or null. */
+    public boolean isMeet(Long incidentId) {
+        return current(incidentId).filter(notice -> notice.getInstruction() == InstructionType.MEET).isPresent();
+    }
+
+    /** The current notice as the reporter or the ambulance sees it, or null. */
     public NoticeView currentView(Long incidentId, PartyRole party) {
-        return current(incidentId)
-                .map(notice -> new NoticeView(notice.getId(), notice.getKind(), notice.getInstruction(),
-                        notice.getMessageKey(), meetingPoint(notice), notice.getCreatedAt(),
-                        ackRepository.existsByNoticeIdAndParty(notice.getId(), party)))
-                .orElse(null);
+        return current(incidentId).map(notice -> toView(notice, notice.getMessageKey(), meetingPoint(notice),
+                hasAcknowledged(notice, party, null))).orElse(null);
+    }
+
+    /** The current notice as one volunteer sees it, or null. Only the driver is told to drive, and where to. */
+    public NoticeView currentView(Assignment offer) {
+        return current(offer.getRequest().getId()).map(notice -> {
+            boolean otherIsDriving = notice.getInstruction() == InstructionType.MEET && !offer.isForDriver();
+            return toView(notice, otherIsDriving ? "notice.meet.other" : notice.getMessageKey(),
+                    otherIsDriving ? null : meetingPoint(notice),
+                    hasAcknowledged(notice, PartyRole.VOLUNTEER, offer));
+        }).orElse(null);
+    }
+
+    private static NoticeView toView(IncidentNotice notice, String messageKey, MeetingPoint meetingPoint,
+                                     boolean acknowledged) {
+        return new NoticeView(notice.getId(), notice.getKind(), notice.getInstruction(), messageKey, meetingPoint,
+                notice.getCreatedAt(), acknowledged);
+    }
+
+    private boolean hasAcknowledged(IncidentNotice notice, PartyRole party, Assignment offer) {
+        return ackRepository.existsByNoticeIdAndPartyAndOfferId(notice.getId(), party, ackKey(offer));
+    }
+
+    private static long ackKey(Assignment offer) {
+        return offer == null ? 0 : offer.getId();
     }
 
     /** Every notice, newest first, with who has acknowledged it. */
     public List<DispatcherNoticeView> dispatcherViews(HelpRequest incident) {
-        Assignment accepted = assignmentRepository.findByRequestId(incident.getId()).stream()
-                .filter(Assignment::getsNotices)
-                .findFirst().orElse(null);
+        List<Assignment> offers = assignmentRepository.findByRequestId(incident.getId()).stream()
+                .sorted(Comparator.comparing(Assignment::getId))
+                .toList();
         List<IncidentNotice> notices = noticeRepository.findByRequestIdOrderByIdDesc(incident.getId());
         List<DispatcherNoticeView> views = new ArrayList<>();
         for (int i = 0; i < notices.size(); i++) {
@@ -121,34 +153,40 @@ public class NoticeService {
             boolean isFirst = i == notices.size() - 1;
             views.add(new DispatcherNoticeView(notice.getId(), notice.getKind(), notice.getInstruction(),
                     notice.getMessageKey(), meetingPoint(notice), notice.getCreatedAt(),
-                    ackViews(notice, isCurrent, isFirst, accepted)));
+                    ackViews(notice, isCurrent, isFirst, offers)));
         }
         return views;
     }
 
-    private List<AckView> ackViews(IncidentNotice notice, boolean isCurrent, boolean isFirst, Assignment accepted) {
-        Map<PartyRole, Instant> acknowledged = new EnumMap<>(PartyRole.class);
-        ackRepository.findByNoticeId(notice.getId())
-                .forEach(ack -> acknowledged.put(ack.getParty(), ack.getAcknowledgedAt()));
+    private List<AckView> ackViews(IncidentNotice notice, boolean isCurrent, boolean isFirst,
+                                   List<Assignment> offers) {
+        Map<PartyRole, Map<Long, Instant>> acknowledged = ackRepository.findByNoticeId(notice.getId()).stream()
+                .collect(Collectors.groupingBy(NoticeAck::getParty,
+                        Collectors.toMap(NoticeAck::getOfferId, NoticeAck::getAcknowledgedAt)));
 
         // Old notices no longer need an answer, and neither does anything on a finished incident.
         boolean mayBeOverdue = isCurrent && notice.getRequest().getStatus() != RequestStatus.COMPLETED;
 
         List<AckView> views = new ArrayList<>();
         for (PartyRole party : PartyRole.values()) {
-            Instant acknowledgedAt = acknowledged.get(party);
-            boolean overdue = false;
-            if (party == PartyRole.VOLUNTEER) {
-                boolean onIncident = isCurrent && accepted != null;
-                if (!onIncident && acknowledgedAt == null) {
-                    continue;
-                }
-                overdue = onIncident && isLate(later(notice.getCreatedAt(), accepted.getAcceptedAt()));
-            } else if (!isFirst) {
+            Map<Long, Instant> times = acknowledged.getOrDefault(party, Map.of());
+            if (party != PartyRole.VOLUNTEER) {
+                Instant acknowledgedAt = times.get(ackKey(null));
                 // Nobody may have opened these links yet when the first notice appears, so that one is never late.
-                overdue = isLate(notice.getCreatedAt());
+                boolean overdue = !isFirst && isLate(notice.getCreatedAt());
+                views.add(new AckView(party, null, null, acknowledgedAt,
+                        mayBeOverdue && acknowledgedAt == null && overdue));
+                continue;
             }
-            views.add(new AckView(party, acknowledgedAt, mayBeOverdue && acknowledgedAt == null && overdue));
+            for (Assignment offer : offers) {
+                Instant acknowledgedAt = times.get(offer.getId());
+                boolean onIncident = isCurrent && offer.getsNotices();
+                if (onIncident || acknowledgedAt != null) {
+                    boolean overdue = onIncident && isLate(later(notice.getCreatedAt(), offer.getAcceptedAt()));
+                    views.add(new AckView(party, offer.getId(), offer.getVolunteer().getName(), acknowledgedAt,
+                            mayBeOverdue && acknowledgedAt == null && overdue));
+                }
+            }
         }
         return views;
     }
@@ -159,10 +197,6 @@ public class NoticeService {
 
     private static Instant later(Instant a, Instant b) {
         return b != null && b.isAfter(a) ? b : a;
-    }
-
-    private Optional<Assignment> acceptedOffer(Long incidentId) {
-        return assignmentRepository.findFirstByRequestIdAndStatusIn(incidentId, Set.of(AssignmentStatus.ACCEPTED));
     }
 
     private static MeetingPoint meetingPoint(IncidentNotice notice) {

@@ -10,6 +10,6 @@ import java.time.Instant;
  * @param worse            true if the answer is the worse one; NOT_SURE always counts as worse
  * @param seenByDispatcher drives the "Dispatcher received" message
  */
-public record AnswerView(Long id, QuestionKey question, AnswerValue value, AnswerSource source,
+public record AnswerView(Long id, QuestionKey question, AnswerValue value, AnswerSource source, Long offerId,
                          Instant answeredAt, Instant receivedAt, boolean worse, boolean seenByDispatcher) {
 }

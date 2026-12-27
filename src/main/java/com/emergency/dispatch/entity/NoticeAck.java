@@ -23,7 +23,7 @@ import java.time.Instant;
 
 /** Records that one party tapped "Got it" on a notice. */
 @Entity
-@Table(name = "notice_acks", uniqueConstraints = @UniqueConstraint(columnNames = {"notice_id", "party"}))
+@Table(name = "notice_acks", uniqueConstraints = @UniqueConstraint(columnNames = {"notice_id", "party", "offer_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -42,6 +42,10 @@ public class NoticeAck {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false)
     private PartyRole party;
+
+    /** The volunteer's offer. 0 for the reporter and the ambulance, so that the unique rule covers them too. */
+    @Column(name = "offer_id", nullable = false, updatable = false)
+    private long offerId;
 
     @Column(nullable = false, updatable = false)
     private Instant acknowledgedAt;

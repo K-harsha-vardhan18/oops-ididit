@@ -38,7 +38,7 @@ class DemoScenarioTest {
         Long id = incidents.findIdByReporterToken(reporter).orElseThrow();
 
         // The unverified driver is nearer, but is never asked.
-        JsonNode offer = send("GET", "/api/dispatcher/incidents/" + id, null).get("activeOffer");
+        JsonNode offer = send("GET", "/api/dispatcher/incidents/" + id, null).get("driver");
         assertEquals("Demo Driver One", offer.get("volunteerName").asText(), offer::toPrettyString);
         String volunteer = "/api/volunteer/" + offers.findByRequestId(id).getFirst().getToken();
         send("POST", volunteer + "/accept", null);

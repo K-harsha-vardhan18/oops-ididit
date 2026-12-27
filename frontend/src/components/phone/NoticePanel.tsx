@@ -38,7 +38,8 @@ export function NoticePanel({
     // Fetched while there is a connection, because it is needed when there is none.
     if (language) void loadClip(language, 'safety.contactLost')
   }, [language])
-  const go = notice?.instruction === 'MEET' || (party === 'AMBULANCE' && notice?.kind !== 'CANCELLED')
+  const drivesOrRides = notice?.instruction === 'MEET' && notice.messageKey !== 'notice.meet.other'
+  const go = drivesOrRides || (party === 'AMBULANCE' && notice?.kind !== 'CANCELLED')
   const waiting = notice !== null && !notice.acknowledged
   const look = go
     ? 'border-blue-800 bg-blue-50'

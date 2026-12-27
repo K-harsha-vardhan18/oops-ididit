@@ -17,12 +17,12 @@ import com.emergency.dispatch.entity.Assignment;
 import com.emergency.dispatch.entity.HelpRequest;
 import com.emergency.dispatch.entity.IncidentAnswer;
 import com.emergency.dispatch.entity.Volunteer;
-import com.emergency.dispatch.entity.enums.AnswerSource;
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
 import com.emergency.dispatch.entity.enums.InstructionType;
 import com.emergency.dispatch.entity.enums.PartyRole;
 import com.emergency.dispatch.entity.enums.QuestionKey;
 import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.Tier;
 import com.emergency.dispatch.exception.BusinessException;
 import com.emergency.dispatch.exception.ErrorCodes;
 import com.emergency.dispatch.exception.ResourceNotFoundException;
@@ -46,6 +46,8 @@ import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /** Builds what each page may show. Anything a party must not see is left out here. Changes nothing. */
 @Service
@@ -69,7 +71,7 @@ public class IncidentViewService {
     public ReporterView reporter(Long incidentId) {
         HelpRequest incident = getIncident(incidentId);
         List<AnswerView> ownAnswers = toViews(
-                AnswerService.newestFrom(AnswerSource.REPORTER, answerService.all(incidentId)).values());
+                AnswerService.newestFromReporter(answerService.all(incidentId)).values());
         return new ReporterView(incident.getStatus(), DispatchService.locationOf(incident).orElse(null),
                 incident.getReporterLanguage(), searchState(incident), ownAnswers,
                 noticeService.currentView(incidentId, PartyRole.REPORTER), clock.instant());
@@ -89,16 +91,18 @@ public class IncidentViewService {
     private VolunteerView waitingOffer(Assignment offer) {
         return new VolunteerView(offer.getStatus(), offer.getExpiresAt(), clock.instant(),
                 offer.getVolunteer().getTier(), offer.getVolunteer().getLanguage(), drivingMinutes(offer),
-                null, null, List.of(), false, false, null, List.of());
+                null, null, List.of(), List.of(), false, false, null, List.of());
     }
 
     private VolunteerView acceptedOffer(Assignment offer) {
         HelpRequest incident = offer.getRequest();
-        NoticeView notice = noticeService.currentView(incident.getId(), PartyRole.VOLUNTEER);
+        NoticeView notice = noticeService.currentView(offer);
         List<AnswerView> answers = toViews(currentAnswers(incident));
+        List<AnswerView> ownAnswers = toViews(
+                AnswerService.newestFrom(offer.getVolunteer(), answerService.all(incident.getId())).values());
         return new VolunteerView(offer.getStatus(), offer.getExpiresAt(), clock.instant(),
                 offer.getVolunteer().getTier(), offer.getVolunteer().getLanguage(), drivingMinutes(offer),
-                DispatchService.locationOf(incident).orElse(null), offer.getArrivedAt(), answers,
+                DispatchService.locationOf(incident).orElse(null), offer.getArrivedAt(), answers, ownAnswers,
                 incident.getVictimWorseAt() != null, incident.getVictimWorseSeenAt() != null,
                 notice, routeToMeetingPoint(incident, notice));
     }
@@ -108,11 +112,10 @@ public class IncidentViewService {
      * incident was cancelled while they were helping, also that notice, because they must acknowledge it.
      */
     private VolunteerView closedOffer(Assignment offer) {
-        NoticeView notice = offer.getsNotices()
-                ? noticeService.currentView(offer.getRequest().getId(), PartyRole.VOLUNTEER) : null;
+        NoticeView notice = offer.getsNotices() ? noticeService.currentView(offer) : null;
         return new VolunteerView(offer.getStatus(), null, clock.instant(),
                 offer.getVolunteer().getTier(), offer.getVolunteer().getLanguage(), null,
-                null, null, List.of(), false, false, notice, List.of());
+                null, null, List.of(), List.of(), false, false, notice, List.of());
     }
 
     public AmbulanceView ambulance(Long incidentId) {
@@ -141,14 +144,13 @@ public class IncidentViewService {
         List<OfferView> offers = assignmentRepository.findByRequestIdOrderByIdDesc(incidentId).stream()
                 .map(IncidentViewService::toOfferView)
                 .toList();
-        OfferView activeOffer = offers.stream()
-                .filter(offer -> DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES.contains(offer.status()))
-                .findFirst().orElse(null);
+        MeetCheckService.MeetCheck check = meetCheckService.check(incident);
         return new IncidentDetail(summary(incident, notices), incident.getReporterPhone(),
                 incident.getReporterLanguage(), LinkPaths.reporter(incident), LinkPaths.ambulance(incident),
                 dispatchService.ambulanceBase(incident).orElse(null),
                 toViews(answerService.all(incidentId)), toViews(currentAnswers(incident)),
-                offers, activeOffer, notices, meetCheckService.check(incident).blockers(),
+                offers, activeOffer(offers, OfferView::forNearest), activeOffer(offers, OfferView::forDriver),
+                check.driver() == null ? null : toOfferView(check.driver()), notices, check.blockers(),
                 true, incident.getVictimWorseAt(), incident.getCancelReason(), clock.instant());
     }
 
@@ -176,8 +178,7 @@ public class IncidentViewService {
     private IncidentSummary summary(HelpRequest incident, List<DispatcherNoticeView> notices) {
         DispatcherNoticeView current = notices.isEmpty() ? null : notices.getFirst();
         InstructionType instruction = current == null ? InstructionType.STAY : current.instruction();
-        List<IncidentAnswer> answers = answerService.all(incident.getId());
-        IncidentAnswer breathing = AnswerService.current(answers).get(QuestionKey.BREATHING);
+        IncidentAnswer breathing = answerService.current(incident.getId()).get(QuestionKey.BREATHING);
         boolean open = !DispatchService.isClosed(incident);
         return new IncidentSummary(incident.getId(), incident.getStatus(), incident.getSource(),
                 incident.getCreatedAt(), DispatchService.locationOf(incident).orElse(null), searchState(incident),
@@ -186,17 +187,32 @@ public class IncidentViewService {
                 incident.getVictimWorseAt() != null && incident.getVictimWorseSeenAt() == null,
                 current != null && current.acks().stream().anyMatch(ack -> ack.overdue()),
                 open && instruction == InstructionType.MEET && !meetCheckService.check(incident).blockers().isEmpty(),
-                open && AnswerService.reporterSaysWorse(answers),
-                open && incident.getNoVolunteerSince() != null);
+                open && answerService.reporterSaysWorse(incident.getId()),
+                open && incident.getNoVolunteerSince() != null, open && noDriverFound(incident));
     }
 
+    private boolean noDriverFound(HelpRequest incident) {
+        List<Assignment> active = assignmentRepository.findByRequestIdAndStatusIn(
+                incident.getId(), DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES);
+        return incident.getStatus() == RequestStatus.ASSIGNED && DispatchService.locationOf(incident).isPresent()
+                && active.stream().noneMatch(offer -> offer.isForDriver()
+                || offer.getStatus() == AssignmentStatus.ACCEPTED && offer.getVolunteer().getTier() == Tier.TRANSPORTER);
+    }
+
+    private static OfferView activeOffer(List<OfferView> offers, Predicate<OfferView> search) {
+        return offers.stream()
+                .filter(offer -> DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES.contains(offer.status()))
+                .filter(search)
+                .findFirst().orElse(null);
+    }
+
+    /** With two volunteers, the reporter is told about the one who is, or will be, there first. */
     private VolunteerSearchState searchState(HelpRequest incident) {
-        Optional<Assignment> helper = assignmentRepository.findByRequestIdOrderByIdDesc(incident.getId()).stream()
-                .filter(offer -> offer.getStatus() == AssignmentStatus.ACCEPTED
-                        || offer.getStatus() == AssignmentStatus.COMPLETED)
-                .findFirst();
-        if (helper.isPresent()) {
-            return helper.get().getArrivedAt() == null ? VolunteerSearchState.ON_THE_WAY : VolunteerSearchState.ARRIVED;
+        List<Assignment> helpers = assignmentRepository.findByRequestIdAndStatusIn(
+                incident.getId(), Set.of(AssignmentStatus.ACCEPTED, AssignmentStatus.COMPLETED));
+        if (!helpers.isEmpty()) {
+            return helpers.stream().allMatch(offer -> offer.getArrivedAt() == null)
+                    ? VolunteerSearchState.ON_THE_WAY : VolunteerSearchState.ARRIVED;
         }
         if (DispatchService.isClosed(incident) || incident.getStatus() == RequestStatus.UNASSIGNED) {
             return VolunteerSearchState.NONE_FOUND;
@@ -206,7 +222,7 @@ public class IncidentViewService {
     }
 
     private Collection<IncidentAnswer> currentAnswers(HelpRequest incident) {
-        return AnswerService.current(answerService.all(incident.getId())).values();
+        return answerService.current(incident.getId()).values();
     }
 
     private static List<AnswerView> toViews(Collection<IncidentAnswer> answers) {
@@ -217,7 +233,7 @@ public class IncidentViewService {
         Volunteer volunteer = offer.getVolunteer();
         return new OfferView(offer.getId(), volunteer.getId(), volunteer.getName(), volunteer.getPhoneNumber(),
                 volunteer.getTier(), volunteer.getLanguage(), offer.getStatus(), offer.isSelfRequested(),
-                LinkPaths.volunteer(offer), offer.getAssignedAt(), offer.getExpiresAt(), offer.getAcceptedAt(),
+                offer.isForNearest(), offer.isForDriver(), LinkPaths.volunteer(offer), offer.getAssignedAt(), offer.getExpiresAt(), offer.getAcceptedAt(),
                 offer.getArrivedAt());
     }
 

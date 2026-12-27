@@ -39,6 +39,7 @@ const answerView = (answer: MockAnswer): AnswerView => ({
   question: answer.question,
   value: answer.value,
   source: answer.source,
+  offerId: null,
   answeredAt: answer.answeredAt,
   receivedAt: iso(answer.receivedAt),
   worse: isWorse(answer.question, answer.value),
@@ -105,6 +106,9 @@ export function volunteerView(
     incidentLocation: accepted ? incident.location : null,
     arrivedAt: isoOrNull(offer.arrivedAt),
     answers: accepted ? answersOf(state, incident).map(answerView) : [],
+    ownAnswers: accepted
+      ? answersOf(state, incident).filter((a) => a.source === 'VOLUNTEER').map(answerView)
+      : [],
     victimWorseReported: accepted && incident.victimWorseAt !== null,
     victimWorseSeen: accepted && incident.victimWorseSeenAt !== null,
     notice,
@@ -152,6 +156,8 @@ function dispatcherNotice(
     createdAt: iso(notice.createdAt),
     acks: partiesOf(state, incident).map((party) => ({
       party,
+      offerId: null,
+      volunteerName: null,
       acknowledgedAt: isoOrNull(notice.acks[party] ?? null),
       overdue: isOverdue(state, incident, notice, party),
     })),
@@ -179,6 +185,7 @@ export function summaryView(state: MockState, incident: MockIncident): IncidentS
     reporterWorseAlert: false,
     // Simplified: the mock does not ask again after a pause, so this lasts until someone new is asked.
     noVolunteerAlert: incident.status === 'UNASSIGNED',
+    noDriverFound: false,
   }
 }
 
@@ -193,6 +200,8 @@ function offerView(state: MockState, offer: MockOffer): OfferView {
     language: volunteer.language,
     status: offer.status,
     selfRequested: offer.selfRequested,
+    forNearest: true,
+    forDriver: volunteer.tier === 'TRANSPORTER',
     linkPath: `/v/${offer.token}`,
     offeredAt: iso(offer.offeredAt),
     expiresAt: iso(offer.expiresAt),
@@ -202,7 +211,10 @@ function offerView(state: MockState, offer: MockOffer): OfferView {
 }
 
 export function detailView(state: MockState, incident: MockIncident): IncidentDetail {
+  // Not simulated yet: the mock asks one volunteer at a time, who counts for both searches.
   const active = activeOffer(state, incident)
+  const activeView = active ? offerView(state, active) : null
+  const driver = activeView?.forDriver ? activeView : null
   return {
     summary: summaryView(state, incident),
     reporterPhone: incident.reporterPhone,
@@ -216,7 +228,9 @@ export function detailView(state: MockState, incident: MockIncident): IncidentDe
       return answer ? [answerView(answer)] : []
     }),
     offers: offersOf(state, incident).map((offer) => offerView(state, offer)),
-    activeOffer: active ? offerView(state, active) : null,
+    nearest: activeView,
+    driver,
+    meetDriver: driver?.status === 'ACCEPTED' ? driver : null,
     notices: noticesOf(state, incident).map((n) => dispatcherNotice(state, incident, n)),
     meetBlockers: meetBlockers(state, incident),
     spineInjuryAssumed: true,

@@ -28,7 +28,8 @@ Instructions. The most important ones first.
 
 - `safety.doNotMove`
 - `safety.contactLost`
-- `notice.meet` (volunteer)
+- `notice.meet` (volunteer who drives)
+- `notice.meet.other` (volunteer who does not drive)
 - `notice.meet.reporter`
 - `notice.volunteerChanged`
 - `notice.cancelled`

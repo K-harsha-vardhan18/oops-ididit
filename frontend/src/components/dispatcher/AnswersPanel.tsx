@@ -1,6 +1,11 @@
 import { useRef } from 'react'
 import { useReportSeen } from '../../hooks/useReportSeen'
-import { QUESTIONS, type AnswerView, type IncidentDetail } from '../../types/incident'
+import {
+  QUESTIONS,
+  type AnswerView,
+  type IncidentDetail,
+  type QuestionKey,
+} from '../../types/incident'
 import { newestAnswer } from '../../utils/answers'
 import { ANSWER_LABEL, formatTime, PARTY_LABEL, QUESTION_LABEL } from '../../utils/labels'
 import { Panel } from '../ui'
@@ -16,11 +21,17 @@ export function AnswersPanel({ detail, updatedAt, onSeen }: AnswersPanelProps) {
   const container = useRef<HTMLDivElement>(null)
   useReportSeen(container, answers, updatedAt, onSeen)
 
-  const newest = QUESTIONS.flatMap((question) => [
+  /** With two volunteers, the answer that counts is not always the newest one. */
+  const volunteersAnswer = (question: QuestionKey) =>
+    currentAnswers.find((a) => a.question === question && a.source === 'VOLUNTEER') ??
+    newestAnswer(answers, question, 'VOLUNTEER')
+  const shown = QUESTIONS.flatMap((question) => [
     newestAnswer(answers, question, 'REPORTER')?.id,
-    newestAnswer(answers, question, 'VOLUNTEER')?.id,
+    volunteersAnswer(question)?.id,
   ])
-  const replaced = answers.filter((a) => !newest.includes(a.id))
+  const others = answers.filter((a) => !shown.includes(a.id))
+  const nameOf = (answer: AnswerView) =>
+    detail.offers.find((o) => o.id === answer.offerId)?.volunteerName ?? PARTY_LABEL[answer.source]
 
   return (
     <Panel title="Answers">
@@ -46,8 +57,9 @@ export function AnswersPanel({ detail, updatedAt, onSeen }: AnswersPanelProps) {
                     countsId={counts?.id}
                   />
                   <AnswerCell
-                    answer={newestAnswer(answers, question, 'VOLUNTEER')}
+                    answer={volunteersAnswer(question)}
                     countsId={counts?.id}
+                    nameOf={nameOf}
                   />
                 </tr>
               )
@@ -55,17 +67,17 @@ export function AnswersPanel({ detail, updatedAt, onSeen }: AnswersPanelProps) {
           </tbody>
         </table>
         <p className="mt-3 text-xs text-slate-400">
-          The volunteer&apos;s answer counts if there is one. Answers that do not count are struck
-          through. &quot;Not sure&quot; is treated as the worse answer.
+          A volunteer&apos;s answer counts if there is one. If two volunteers differ, the worse one
+          counts. Answers that do not count are struck through. &quot;Not sure&quot; is treated as the worse answer.
         </p>
-        {replaced.length > 0 && (
+        {others.length > 0 && (
           <div className="mt-3 text-xs text-slate-300">
-            <h3 className="font-semibold">Changed answers</h3>
+            <h3 className="font-semibold">Other answers</h3>
             <ul>
-              {replaced.map((a) => (
+              {others.map((a) => (
                 <li key={a.id}>
                   <span className="tabular-nums">{formatTime(a.answeredAt ?? a.receivedAt)}</span>{' '}
-                  {PARTY_LABEL[a.source]}: {QUESTION_LABEL[a.question]} {ANSWER_LABEL[a.value]}
+                  {nameOf(a)}: {QUESTION_LABEL[a.question]} {ANSWER_LABEL[a.value]}
                 </li>
               ))}
             </ul>
@@ -76,7 +88,13 @@ export function AnswersPanel({ detail, updatedAt, onSeen }: AnswersPanelProps) {
   )
 }
 
-function AnswerCell({ answer, countsId }: { answer?: AnswerView; countsId?: number }) {
+interface AnswerCellProps {
+  answer?: AnswerView
+  countsId?: number
+  nameOf?: (answer: AnswerView) => string
+}
+
+function AnswerCell({ answer, countsId, nameOf }: AnswerCellProps) {
   if (!answer) return <td className="py-2 pr-3 text-slate-500">No answer</td>
   const counts = answer.id === countsId
   return (
@@ -91,6 +109,7 @@ function AnswerCell({ answer, countsId }: { answer?: AnswerView; countsId?: numb
       )}
       <span className="block text-xs text-slate-400 tabular-nums">
         {formatTime(answer.answeredAt ?? answer.receivedAt)}
+        {nameOf && ` ${nameOf(answer)}`}
       </span>
     </td>
   )

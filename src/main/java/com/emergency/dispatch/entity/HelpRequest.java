@@ -3,6 +3,7 @@ package com.emergency.dispatch.entity;
 import com.emergency.dispatch.entity.enums.IncidentSource;
 import com.emergency.dispatch.entity.enums.Language;
 import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.SearchType;
 import com.emergency.dispatch.entity.enums.Speciality;
 import com.emergency.dispatch.entity.enums.Urgency;
 import com.emergency.dispatch.util.Tokens;
@@ -93,8 +94,10 @@ public class HelpRequest {
     /** Made-up ambulance base serving this incident. See MapDataService. */
     private String ambulanceBaseId;
 
-    /** Start of the current round of asking again. Empty in the first round. */
-    private Instant askingAgainSince;
+    /** Start of the current round of asking again, for each search. Empty in the first round. */
+    private Instant nearestRoundSince;
+
+    private Instant driverRoundSince;
 
     /** Since when nobody has accepted although everyone was asked. Empty again once someone accepts. */
     private Instant noVolunteerSince;
@@ -113,6 +116,18 @@ public class HelpRequest {
     @OneToMany(mappedBy = "request")
     @Builder.Default
     private List<Assignment> assignments = new ArrayList<>();
+
+    public Instant roundSince(SearchType search) {
+        return search == SearchType.NEAREST ? nearestRoundSince : driverRoundSince;
+    }
+
+    public void startRound(SearchType search, Instant now) {
+        if (search == SearchType.NEAREST) {
+            nearestRoundSince = now;
+        } else {
+            driverRoundSince = now;
+        }
+    }
 
     @PrePersist
     void onCreate() {

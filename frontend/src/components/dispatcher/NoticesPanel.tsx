@@ -1,5 +1,5 @@
 import type { AckView, DispatcherNoticeView } from '../../types/incident'
-import { formatTime, NOTICE_LABEL, PARTY_LABEL } from '../../utils/labels'
+import { ackLabel, formatTime, NOTICE_LABEL } from '../../utils/labels'
 import { Panel } from '../ui'
 import { AlertTag } from './AlertTag'
 
@@ -14,9 +14,9 @@ export function NoticesPanel({ notices }: { notices: DispatcherNoticeView[] }) {
       <table className="mt-2 w-full text-left text-sm">
         <tbody>
           {newest.acks.map((ack) => (
-            <tr key={ack.party} className="border-t border-slate-800">
+            <tr key={`${ack.party} ${ack.offerId}`} className="border-t border-slate-800">
               <th scope="row" className="w-32 py-2 font-medium">
-                {PARTY_LABEL[ack.party]}
+                {ackLabel(ack)}
               </th>
               <td className="py-2">
                 <AckState ack={ack} />

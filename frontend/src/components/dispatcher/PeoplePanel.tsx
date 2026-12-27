@@ -13,8 +13,9 @@ import { LinkRow } from './LinkRow'
 const languageName = (language: string) => (language === 'HI' ? 'Hindi' : 'English')
 
 export function PeoplePanel({ detail }: { detail: IncidentDetail }) {
-  const { activeOffer, offers, summary } = detail
-  const closedOffers = offers.filter((o) => o.id !== activeOffer?.id)
+  const { nearest, driver, offers, summary } = detail
+  const active = offers.filter((o) => o.id === nearest?.id || o.id === driver?.id)
+  const closedOffers = offers.filter((o) => !active.includes(o))
   return (
     <Panel title="People" aside={<MockLabel>made-up names and numbers</MockLabel>}>
       <div className="space-y-4 text-sm">
@@ -26,11 +27,11 @@ export function PeoplePanel({ detail }: { detail: IncidentDetail }) {
           <LinkRow path={detail.reporterLinkPath} label="reporter" />
         </Person>
         <Person title={PARTY_LABEL.VOLUNTEER}>
-          {activeOffer ? (
-            <Volunteer offer={activeOffer} />
-          ) : (
-            <p>{SEARCH_LABEL[summary.volunteer]}</p>
-          )}
+          {active.map((offer) => (
+            <Volunteer key={offer.id} offer={offer} />
+          ))}
+          {active.length === 0 && <p>{SEARCH_LABEL[summary.volunteer]}</p>}
+          {summary.noDriverFound && <p>No driver found</p>}
           {closedOffers.length > 0 && (
             <ul className="mt-1 text-xs text-slate-400">
               {closedOffers.map((offer) => (

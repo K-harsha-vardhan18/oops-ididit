@@ -31,7 +31,7 @@ export function DecisionPanel({ detail, options, busy, onInstruct }: DecisionPan
   // If anything the dispatcher confirmed changes, the confirm step starts again with empty boxes.
   const confirmKey = JSON.stringify([
     detail.currentAnswers.map((a) => a.id),
-    detail.activeOffer?.id,
+    detail.meetDriver?.id,
     noticeId,
     detail.victimWorseAt,
     comparison?.meet?.meetingPoint?.nodeId,

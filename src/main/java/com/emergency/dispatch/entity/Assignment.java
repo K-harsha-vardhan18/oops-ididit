@@ -2,6 +2,7 @@ package com.emergency.dispatch.entity;
 
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
 import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.SearchType;
 import com.emergency.dispatch.util.Tokens;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -70,8 +71,21 @@ public class Assignment {
     @Column(nullable = false)
     private boolean selfRequested;
 
+    /** The searches this offer counts for: one, or both if the same person was next in both. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean forNearest = true;
+
+    /** Once accepted, this volunteer is the driver. */
+    @Column(nullable = false)
+    private boolean forDriver;
+
     @Version
     private Long version;
+
+    public boolean isFor(SearchType search) {
+        return search == SearchType.NEAREST ? forNearest : forDriver;
+    }
 
     /**
      * True for the volunteer who is helping, and for the one who was helping when the incident was

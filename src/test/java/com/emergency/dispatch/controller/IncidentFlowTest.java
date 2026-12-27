@@ -346,7 +346,8 @@ class IncidentFlowTest extends IncidentTestBase {
         volunteer(1, Tier.FIRST_AIDER, 1);
         Raised incident = raise();
         readyForMeet(incident);
-        assertEquals(List.of("NOT_TRANSPORTER"), blockers(incident.id()));
+        // Nobody can drive, so no driver has checked whether the victim is trapped either.
+        assertEquals(List.of("NOT_TRANSPORTER", "TRAPPED_NOT_ANSWERED"), blockers(incident.id()));
         assertRefused(409, "MEET_BLOCKED", dispatcherPost(incident.id(), "instructions", CONFIRMED_MEET));
         assertEquals("STAY", detail(incident.id()).at("/summary/instruction").asText());
     }

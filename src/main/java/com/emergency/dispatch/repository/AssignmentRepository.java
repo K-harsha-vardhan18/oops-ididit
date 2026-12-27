@@ -27,8 +27,6 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
 
     List<Assignment> findByRequestIdAndStatusIn(Long requestId, Collection<AssignmentStatus> statuses);
 
-    Optional<Assignment> findFirstByRequestIdAndStatusIn(Long requestId, Collection<AssignmentStatus> statuses);
-
     @Query("SELECT a.id FROM Assignment a WHERE a.token = :token")
     Optional<Long> findIdByToken(@Param("token") String token);
 

@@ -1,7 +1,6 @@
 package com.emergency.dispatch.repository;
 
 import com.emergency.dispatch.entity.HelpRequest;
-import com.emergency.dispatch.entity.enums.RequestStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -30,22 +29,29 @@ public interface HelpRequestRepository extends JpaRepository<HelpRequest, Long> 
     @Query("SELECT r.id FROM HelpRequest r WHERE r.ambulanceToken = :token")
     Optional<Long> findIdByAmbulanceToken(@Param("token") String token);
 
-    @Query("SELECT r.id FROM HelpRequest r WHERE r.status = :status ORDER BY r.createdAt, r.id")
-    List<Long> findIdsByStatusOldestFirst(@Param("status") RequestStatus status);
-
-    /** Open incidents with a location that nobody is helping or being asked to help with. */
+    /**
+     * Open incidents with a location where at least one of the two searches is not filled and has no waiting
+     * offer. Those where nobody has accepted come first, then the oldest.
+     */
     @Query("""
             SELECT r.id FROM HelpRequest r
             WHERE r.status IN (com.emergency.dispatch.entity.enums.RequestStatus.CREATED,
-                               com.emergency.dispatch.entity.enums.RequestStatus.UNASSIGNED)
+                               com.emergency.dispatch.entity.enums.RequestStatus.UNASSIGNED,
+                               com.emergency.dispatch.entity.enums.RequestStatus.ASSIGNED)
               AND r.latitude IS NOT NULL
               AND r.longitude IS NOT NULL
-              AND NOT EXISTS (
-                  SELECT a.id FROM Assignment a
-                  WHERE a.request = r
-                    AND a.status IN (com.emergency.dispatch.entity.enums.AssignmentStatus.ASSIGNED,
-                                     com.emergency.dispatch.entity.enums.AssignmentStatus.ACCEPTED))
-            ORDER BY r.createdAt, r.id
+              AND (NOT EXISTS (
+                       SELECT a.id FROM Assignment a
+                       WHERE a.request = r AND a.forNearest = true
+                         AND a.status IN (com.emergency.dispatch.entity.enums.AssignmentStatus.ASSIGNED,
+                                          com.emergency.dispatch.entity.enums.AssignmentStatus.ACCEPTED))
+                   OR NOT EXISTS (
+                       SELECT a.id FROM Assignment a
+                       WHERE a.request = r AND a.forDriver = true
+                         AND a.status IN (com.emergency.dispatch.entity.enums.AssignmentStatus.ASSIGNED,
+                                          com.emergency.dispatch.entity.enums.AssignmentStatus.ACCEPTED)))
+            ORDER BY CASE WHEN r.status = com.emergency.dispatch.entity.enums.RequestStatus.ASSIGNED
+                          THEN 1 ELSE 0 END, r.createdAt, r.id
             """)
-    List<Long> findIdsWithoutActiveOffer();
+    List<Long> findIdsWithOpenSearch();
 }

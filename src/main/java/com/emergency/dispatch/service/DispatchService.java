@@ -9,6 +9,7 @@ import com.emergency.dispatch.entity.Volunteer;
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
 import com.emergency.dispatch.entity.enums.NoticeKind;
 import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.SearchType;
 import com.emergency.dispatch.entity.enums.Tier;
 import com.emergency.dispatch.entity.enums.VolunteerStatus;
 import com.emergency.dispatch.exception.BusinessException;
@@ -22,9 +23,9 @@ import com.emergency.dispatch.repository.VolunteerRepository;
 import com.emergency.dispatch.routing.AmbulanceBase;
 import com.emergency.dispatch.routing.GeoPoint;
 import com.emergency.dispatch.routing.MapDataService;
-import com.emergency.dispatch.routing.Route;
 import com.emergency.dispatch.routing.TravelTimeService;
 import com.emergency.dispatch.routing.VehicleType;
+import com.emergency.dispatch.service.VolunteerPicker.Choice;
 import com.emergency.dispatch.util.HaversineUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -40,14 +41,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * The dispatch engine: who is asked to help, and what happens to each offer.
  * The rules are in section 3 of docs/INTERFACES.md.
  *
  * <p>Locking: every change locks the incident row first, then at most one volunteer row, and never a
- * second incident. That order prevents two winners for one offer, and deadlocks. Work on other
+ * second incident. Only {@link #finish} changes two volunteers, which is safe because nobody who holds one
+ * waits for another. That order prevents two winners for one offer, and deadlocks. Work on other
  * incidents is therefore started by events after the change is saved (see {@link DispatchTriggers}).
  */
 @Service
@@ -58,7 +59,7 @@ public class DispatchService {
     private static final Set<AssignmentStatus> WAITING = Set.of(AssignmentStatus.ASSIGNED);
     private static final Set<AssignmentStatus> ACCEPTED = Set.of(AssignmentStatus.ACCEPTED);
 
-    /** An incident needs its next volunteer. */
+    /** An incident may need its next volunteer, in either search. */
     public record SearchNeeded(Long incidentId) {
     }
 
@@ -70,6 +71,7 @@ public class DispatchService {
     private final AssignmentRepository assignmentRepository;
     private final VolunteerRepository volunteerRepository;
     private final HelpRequestRepository helpRequestRepository;
+    private final VolunteerPicker volunteerPicker;
     private final TravelTimeService travelTimeService;
     private final MapDataService mapDataService;
     private final NoticeService noticeService;
@@ -111,9 +113,7 @@ public class DispatchService {
     }
 
     public Optional<AmbulanceBase> ambulanceBase(HelpRequest incident) {
-        return mapDataService.roadMap().ambulanceBases().stream()
-                .filter(base -> base.id().equals(incident.getAmbulanceBaseId()))
-                .findFirst();
+        return volunteerPicker.ambulanceBase(incident);
     }
 
     // ---- Starting and locating an incident ----
@@ -146,6 +146,7 @@ public class DispatchService {
             accepted.forEach(offer -> offer.setArrivedAt(null));
             noticeService.publishStay(incident, NoticeKind.INCIDENT_CHANGED, "notice.locationChanged");
         }
+        linkSearches(incident);
         events.publishEvent(new SearchNeeded(incidentId));
     }
 
@@ -154,122 +155,123 @@ public class DispatchService {
         incident.setAmbulanceBaseId(chooseAmbulanceBase(crash).map(AmbulanceBase::id).orElse(null));
     }
 
-    // ---- Searching for a volunteer ----
+    // ---- Searching for volunteers ----
 
-    /** Asks the next volunteer. Does nothing if someone is already helping or being asked. */
+    /** Asks the nearest volunteer, in the caller's transaction. The events do the rest after it is saved. */
     @Transactional
     public void offerToNextVolunteer(Long requestId) {
-        search(requestId, null);
-    }
-
-    /** Same, but a volunteer who has just become free may be asked again without waiting. */
-    @Transactional
-    public void offerToNextVolunteer(Long requestId, Long newlyFreeVolunteerId) {
-        search(requestId, newlyFreeVolunteerId);
-    }
-
-    private void search(Long requestId, Long newlyFreeVolunteerId) {
-        HelpRequest incident = lockIncident(requestId);
-        Optional<GeoPoint> crash = locationOf(incident);
-        if (isClosed(incident) || incident.getStatus() == RequestStatus.ASSIGNED || crash.isEmpty()) {
-            return;
-        }
-        if (assignmentRepository.existsByRequestIdAndStatusIn(requestId, DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES)) {
-            return;
-        }
-
-        for (VolunteerCandidate candidate
-                : inAskingOrder(whoMayBeAskedNow(incident, newlyFreeVolunteerId), incident, crash.get())) {
-            Volunteer volunteer = volunteerRepository.findByIdForUpdate(candidate.id()).orElse(null);
-            if (volunteer != null && isFree(volunteer, DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES)) {
-                incident.setStatus(RequestStatus.CREATED);
-                createOffer(incident, volunteer, false);
-                return;
-            }
-        }
-        incident.setStatus(RequestStatus.UNASSIGNED);
+        search(requestId, SearchType.NEAREST, null);
     }
 
     /**
-     * Everyone who has not had a turn yet. If there is nobody, and dispatch.retry-after has passed since the
-     * last offer closed, a new round starts in which everyone who did not answer gets one more turn.
-     * Also starts the dispatcher's alert once nobody is left who was never asked.
+     * Makes the next offer of one search. Does nothing if that search is filled or has a waiting offer.
+     *
+     * @param newlyFreeVolunteerId may be asked again without waiting, or null
+     * @return false if the chosen volunteer was taken by another incident meanwhile. Call it again in a new
+     *         transaction then: locking a second volunteer in this one could cause a deadlock.
      */
-    private List<VolunteerCandidate> whoMayBeAskedNow(HelpRequest incident, Long newlyFreeVolunteerId) {
-        List<Assignment> earlierOffers = assignmentRepository.findByRequestId(incident.getId());
-        Map<Long, List<Assignment>> offersByVolunteer = earlierOffers.stream()
-                .collect(Collectors.groupingBy(offer -> offer.getVolunteer().getId()));
-        List<VolunteerCandidate> candidates = volunteerRepository.findCandidates().stream()
-                .filter(candidate -> mayBeAskedAtAll(offersByVolunteer.getOrDefault(candidate.id(), List.of())))
-                .toList();
-        boolean everyoneWasAsked = candidates.stream().allMatch(candidate -> offersByVolunteer
-                .getOrDefault(candidate.id(), List.of()).stream().anyMatch(offer -> !wasWithdrawn(offer)));
-        if (everyoneWasAsked && incident.getNoVolunteerSince() == null) {
+    @Transactional
+    public boolean search(Long requestId, SearchType search, Long newlyFreeVolunteerId) {
+        HelpRequest incident = lockIncident(requestId);
+        Optional<GeoPoint> crash = locationOf(incident);
+        if (isClosed(incident) || crash.isEmpty()) {
+            return true;
+        }
+        List<Assignment> offers = assignmentRepository.findByRequestId(requestId);
+        List<VolunteerCandidate> pool = volunteerPicker.pool(offers);
+        boolean nobodyAccepted = offers.stream().noneMatch(offer -> offer.getStatus() == AssignmentStatus.ACCEPTED);
+        if (nobodyAccepted && incident.getNoVolunteerSince() == null && volunteerPicker.everyoneWasAsked(offers, pool)) {
             incident.setNoVolunteerSince(clock.instant());
         }
 
-        List<VolunteerCandidate> now = candidates.stream()
-                .filter(candidate -> candidate.id().equals(newlyFreeVolunteerId)
-                        || offersByVolunteer.getOrDefault(candidate.id(), List.of()).stream()
-                        .noneMatch(offer -> hadTheirTurn(offer, incident.getAskingAgainSince())))
-                .toList();
-        if (!now.isEmpty() || candidates.isEmpty()) {
-            return now;
+        if (isOpen(search, offers)) {
+            Choice choice = volunteerPicker.choose(search, incident, crash.get(), offers, pool, newlyFreeVolunteerId);
+            if (choice.next().isPresent()) {
+                Volunteer volunteer = volunteerRepository.findByIdForUpdate(choice.next().get()).orElse(null);
+                if (volunteer == null || !isFree(volunteer, DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES)) {
+                    return false;
+                }
+                Choice others = isOpen(search.other(), offers) ? volunteerPicker.choose(
+                        search.other(), incident, crash.get(), offers, pool, newlyFreeVolunteerId) : null;
+                boolean forBoth = others != null && others.next().equals(choice.next());
+                if (choice.newRound()) {
+                    incident.startRound(search, clock.instant());
+                }
+                if (forBoth && others.newRound()) {
+                    incident.startRound(search.other(), clock.instant());
+                }
+                if (nobodyAccepted) {
+                    incident.setStatus(RequestStatus.CREATED);
+                }
+                createOffer(incident, volunteer, false, forBoth || search == SearchType.NEAREST,
+                        forBoth || search == SearchType.DRIVER);
+                return true;
+            }
         }
-        Instant lastClosed = earlierOffers.stream().map(Assignment::getClosedAt)
-                .max(Comparator.naturalOrder()).orElseThrow();
-        if (clock.instant().isBefore(lastClosed.plus(properties.retryAfter()))) {
-            return List.of();
+        if (offers.stream().noneMatch(DispatchService::isActive)) {
+            incident.setStatus(RequestStatus.UNASSIGNED);
         }
-        incident.setAskingAgainSince(clock.instant());
-        return candidates;
+        return true;
     }
 
-    /** Never again after a no or after leaving, and not more often than dispatch.max-asks. */
-    private boolean mayBeAskedAtAll(List<Assignment> earlierOffers) {
-        return earlierOffers.size() < properties.maxAsks() && earlierOffers.stream()
-                .allMatch(offer -> offer.getStatus() == AssignmentStatus.EXPIRED || wasWithdrawn(offer));
+    /** True if nobody has accepted for this search and nobody is being asked. */
+    private static boolean isOpen(SearchType search, List<Assignment> offers) {
+        return offers.stream().noneMatch(offer -> isActive(offer) && offer.isFor(search));
     }
 
-    /** True if they let an offer run out in the current round. */
-    private static boolean hadTheirTurn(Assignment offer, Instant roundStart) {
-        return !wasWithdrawn(offer) && (roundStart == null || !offer.getClosedAt().isBefore(roundStart));
+    private static boolean isActive(Assignment offer) {
+        return DispatchConstants.ACTIVE_ASSIGNMENT_STATUSES.contains(offer.getStatus());
     }
 
-    /** Taken back by the app before the volunteer could answer, so they never said no. */
-    private static boolean wasWithdrawn(Assignment offer) {
-        return offer.getStatus() == AssignmentStatus.CANCELLED && offer.getAcceptedAt() == null;
-    }
-
-    /** Transporters who beat the ambulance first, then everyone else, each by driving time. */
-    private List<VolunteerCandidate> inAskingOrder(List<VolunteerCandidate> candidates, HelpRequest incident,
-                                                   GeoPoint crash) {
-        double ambulanceDrive = ambulanceBase(incident)
-                .flatMap(base -> travelTimeService.route(base.location(), crash, VehicleType.AMBULANCE))
-                .map(Route::minutes)
-                .orElse(Double.MAX_VALUE);
-        double ambulanceArrival = properties.timings().dispatchDelay() + ambulanceDrive;
-
-        // A volunteer without a known road to the crash is asked last.
-        Map<Long, Double> drive = new HashMap<>();
-        for (VolunteerCandidate candidate : candidates) {
-            GeoPoint start = new GeoPoint(candidate.latitude(), candidate.longitude());
-            drive.put(candidate.id(), travelTimeService.route(start, crash, VehicleType.VOLUNTEER)
-                    .map(Route::minutes).orElse(Double.MAX_VALUE));
+    /**
+     * Applies the rules that link the two searches. Call it after someone accepted or left, or the place
+     * changed. Changes only offers, so it locks no volunteer.
+     */
+    private void linkSearches(HelpRequest incident) {
+        Optional<GeoPoint> crash = locationOf(incident);
+        if (crash.isEmpty()) {
+            return;
         }
-
-        return candidates.stream()
-                .sorted(Comparator
-                        .comparing((VolunteerCandidate candidate) -> !(candidate.tier() == Tier.TRANSPORTER
-                                && drive.get(candidate.id()) < Double.MAX_VALUE
-                                && properties.timings().volunteerResponseDelay() + drive.get(candidate.id())
-                                < ambulanceArrival))
-                        .thenComparing(candidate -> drive.get(candidate.id()))
-                        .thenComparing(VolunteerCandidate::id))
-                .toList();
+        List<Assignment> accepted = assignmentRepository.findByRequestIdAndStatusIn(incident.getId(), ACCEPTED);
+        if (accepted.stream().noneMatch(Assignment::isForDriver)) {
+            // Someone who has accepted already and can drive: nobody else needs to be asked.
+            accepted.stream()
+                    .filter(offer -> volunteerPicker.canDrive(offer.getVolunteer(), incident, crash.get()))
+                    .min(Comparator.comparing(offer -> volunteerPicker.driveMinutes(offer.getVolunteer(), crash.get())))
+                    .ifPresent(offer -> offer.setForDriver(true));
+        }
+        boolean nearestFilled = accepted.stream().anyMatch(Assignment::isForNearest);
+        Optional<Assignment> driver = accepted.stream().filter(Assignment::isForDriver).findFirst();
+        for (Assignment waiting : assignmentRepository.findByRequestIdAndStatusIn(incident.getId(), WAITING)) {
+            // Whoever tapped "I can help" may be at the crash already, so their driving time says nothing.
+            boolean sooner = waiting.isSelfRequested() || driver.isEmpty()
+                    || volunteerPicker.driveMinutes(waiting.getVolunteer(), crash.get())
+                    < volunteerPicker.driveMinutes(driver.get().getVolunteer(), crash.get());
+            keepOnlyFor(waiting, waiting.isForNearest() && !nearestFilled && sooner,
+                    waiting.isForDriver() && driver.isEmpty()
+                            && volunteerPicker.canDrive(waiting.getVolunteer(), incident, crash.get()));
+        }
     }
 
-    private void createOffer(HelpRequest incident, Volunteer volunteer, boolean selfRequested) {
+    /** A withdrawn offer keeps its searches, so that a late accept can say why it is refused. */
+    private void keepOnlyFor(Assignment waiting, boolean nearest, boolean driver) {
+        if (nearest || driver) {
+            waiting.setForNearest(nearest);
+            waiting.setForDriver(driver);
+        } else {
+            close(waiting, AssignmentStatus.CANCELLED);
+        }
+    }
+
+    /** Before Meet is sent: from now on nobody else can become the driver. */
+    @Transactional
+    public void appointDriver(Assignment offer) {
+        offer.setForDriver(true);
+        linkSearches(offer.getRequest());
+    }
+
+    private void createOffer(HelpRequest incident, Volunteer volunteer, boolean selfRequested,
+                             boolean forNearest, boolean forDriver) {
         Instant now = clock.instant();
         Assignment offer = assignmentRepository.save(Assignment.builder()
                 .request(incident)
@@ -278,6 +280,8 @@ public class DispatchService {
                 .assignedAt(now)
                 .expiresAt(now.plus(properties.offerTimeout()))
                 .selfRequested(selfRequested)
+                .forNearest(forNearest)
+                .forDriver(forDriver)
                 .build());
         smsService.sendOffer(offer);
     }
@@ -290,17 +294,22 @@ public class DispatchService {
     @Transactional
     public void offerToPhoneOwner(Long incidentId, String phoneNumber) {
         HelpRequest incident = lockIncident(incidentId);
-        if (isClosed(incident) || assignmentRepository.existsByRequestIdAndStatusIn(incidentId, ACCEPTED)) {
+        if (isClosed(incident) || assignmentRepository.findByRequestIdAndStatusIn(incidentId, ACCEPTED).stream()
+                .anyMatch(Assignment::isForNearest)) {
             return;
         }
-        for (Long volunteerId : volunteerRepository.findVerifiedAvailableIdsByPhone(phoneNumber)) {
-            Volunteer volunteer = volunteerRepository.findByIdForUpdate(volunteerId).orElse(null);
-            if (volunteer != null && isFree(volunteer, ACCEPTED) && !hasAskedThemselves(incidentId, volunteerId)) {
-                assignmentRepository.findByRequestIdAndStatusIn(incidentId, WAITING)
-                        .forEach(waiting -> close(waiting, AssignmentStatus.CANCELLED));
-                createOffer(incident, volunteer, true);
-                return;
-            }
+        // Chosen before locking, because only one volunteer may be locked.
+        Optional<Volunteer> volunteer = volunteerRepository.findVerifiedAvailableIdsByPhone(phoneNumber).stream()
+                .filter(id -> !assignmentRepository.existsByVolunteerIdAndStatusIn(id, ACCEPTED)
+                        && !hasAskedThemselves(incidentId, id))
+                .findFirst()
+                .flatMap(volunteerRepository::findByIdForUpdate);
+        if (volunteer.isPresent() && isFree(volunteer.get(), ACCEPTED)) {
+            // Someone who was asked for both searches is still asked as a driver.
+            assignmentRepository.findByRequestIdAndStatusIn(incidentId, WAITING).stream()
+                    .filter(Assignment::isForNearest)
+                    .forEach(waiting -> keepOnlyFor(waiting, false, waiting.isForDriver()));
+            createOffer(incident, volunteer.get(), true, true, false);
         }
     }
 
@@ -334,23 +343,30 @@ public class DispatchService {
         if (outOfTime || offer.getStatus() == AssignmentStatus.EXPIRED) {
             throw offerExpired();
         }
-        if (offer.getStatus() != AssignmentStatus.ACCEPTED
-                && assignmentRepository.existsByRequestIdAndStatusIn(incident.getId(), ACCEPTED)) {
+        List<Assignment> accepted = assignmentRepository.findByRequestIdAndStatusIn(incident.getId(), ACCEPTED);
+        boolean asNearest = offer.isForNearest() && accepted.stream().noneMatch(Assignment::isForNearest);
+        boolean asDriver = offer.isForDriver() && accepted.stream().noneMatch(Assignment::isForDriver);
+        if (offer.getStatus() != AssignmentStatus.ACCEPTED && !asNearest && !asDriver) {
             throw conflict("Another volunteer has accepted", ErrorCodes.OFFER_TAKEN);
         }
         if (offer.getStatus() != AssignmentStatus.ASSIGNED) {
             throw offerClosed();
         }
         Volunteer volunteer = volunteerRepository.findByIdForUpdate(offer.getVolunteer().getId()).orElseThrow();
-        if (!isFree(volunteer, ACCEPTED)) {
+        // An admin may have changed the volunteer since the offer was sent.
+        asDriver = asDriver && volunteer.getTier() == Tier.TRANSPORTER;
+        if (!isFree(volunteer, ACCEPTED) || !asNearest && !asDriver) {
             throw conflict("Volunteer is no longer available", ErrorCodes.OFFER_CLOSED);
         }
 
         offer.setStatus(AssignmentStatus.ACCEPTED);
         offer.setAcceptedAt(clock.instant());
+        offer.setForNearest(asNearest);
+        offer.setForDriver(asDriver);
         volunteer.setStatus(VolunteerStatus.BUSY);
         incident.setStatus(RequestStatus.ASSIGNED);
         incident.setNoVolunteerSince(null);
+        linkSearches(incident);
         return offer;
     }
 
@@ -389,22 +405,34 @@ public class DispatchService {
         }
     }
 
-    /** The volunteer cannot continue: tell everyone, go back to Stay and look for someone else. */
+    /**
+     * The volunteer cannot continue: tell everyone, go back to Stay and look for someone else. A second
+     * volunteer stays, and only the searches that are now open start again.
+     */
     @Transactional
     public void cancelByVolunteer(Long offerId) {
         Assignment offer = lockAcceptedOffer(offerId);
         HelpRequest incident = offer.getRequest();
         close(offer, AssignmentStatus.CANCELLED);
-        incident.setStatus(RequestStatus.CREATED);
+        if (!assignmentRepository.existsByRequestIdAndStatusIn(incident.getId(), ACCEPTED)) {
+            incident.setStatus(RequestStatus.CREATED);
+        }
+        linkSearches(incident);
         noticeService.publishStay(incident, NoticeKind.INCIDENT_CHANGED, "notice.volunteerChanged");
         events.publishEvent(new SearchNeeded(incident.getId()));
         release(offer.getVolunteer());
     }
 
-    /** The volunteer handed the victim over. This finishes the incident. */
+    /**
+     * The volunteer handed the victim over. This finishes the incident. After Meet was sent, only the driver
+     * is with the victim, so the other volunteer cannot know.
+     */
     @Transactional
     public Assignment completeByVolunteer(Long offerId) {
         Assignment offer = lockAcceptedOffer(offerId);
+        if (!offer.isForDriver() && noticeService.isMeet(offer.getRequest().getId())) {
+            throw conflict("Only the driver can finish this now", ErrorCodes.NOT_THE_DRIVER);
+        }
         finish(offer.getRequest(), RequestStatus.COMPLETED);
         return offer;
     }

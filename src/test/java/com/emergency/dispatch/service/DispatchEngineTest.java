@@ -4,6 +4,7 @@ import com.emergency.dispatch.entity.Assignment;
 import com.emergency.dispatch.entity.Volunteer;
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
 import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.SearchType;
 import com.emergency.dispatch.entity.enums.Speciality;
 import com.emergency.dispatch.entity.enums.Tier;
 import com.emergency.dispatch.entity.enums.VolunteerStatus;
@@ -17,11 +18,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,7 +37,7 @@ class DispatchEngineTest extends IncidentTestBase {
     // ---- Who is asked first ----
 
     @Test
-    void transporterWhoBeatsTheAmbulanceIsAskedFirst_thenEveryoneByDrivingTime() throws Exception {
+    void eachSearchAsksInOrderOfDrivingTime() throws Exception {
         // The ambulance needs about 25 minutes; a volunteer needs 2 minutes plus 1 per km.
         Volunteer slowTransporter = volunteer(1, Tier.TRANSPORTER, 30);
         Volunteer helper = volunteer(2, Tier.HELPER, 1);
@@ -50,23 +46,26 @@ class DispatchEngineTest extends IncidentTestBase {
         Volunteer firstAider = volunteer(5, Tier.FIRST_AIDER, 5);
 
         Long incident = raise().id();
-        List<Long> asked = new ArrayList<>();
         while (hasWaitingOffer(incident)) {
-            asked.add(askedVolunteer(incident));
             ok(volunteerPost(waitingOffer(incident).getToken(), "reject", null));
         }
 
-        assertEquals(List.of(fasterTransporter.getId(), fastTransporter.getId(),
-                helper.getId(), firstAider.getId(), slowTransporter.getId()), asked);
+        // The slow transporter would arrive after the ambulance, so only the other search asks them.
+        assertEquals(List.of(helper.getId(), firstAider.getId(), slowTransporter.getId()),
+                askedBy(incident, SearchType.NEAREST));
+        assertEquals(List.of(fasterTransporter.getId(), fastTransporter.getId()),
+                askedBy(incident, SearchType.DRIVER));
         assertEquals(RequestStatus.UNASSIGNED, incidentStatus(incident));
     }
 
     @Test
-    void transporterWhoArrivesTogetherWithTheAmbulanceGetsNoPriority() throws Exception {
+    void transporterWhoArrivesTogetherWithTheAmbulanceIsNotAskedAsDriver() throws Exception {
         // 24 km + 2 minutes is later than the ambulance's 22.2 km + 3 minutes.
         volunteer(1, Tier.TRANSPORTER, 24);
         Volunteer helper = volunteer(2, Tier.HELPER, 23);
-        assertEquals(helper.getId(), askedVolunteer(raise().id()));
+        Long incident = raise().id();
+        assertEquals(List.of(helper.getId()), askedBy(incident, SearchType.NEAREST));
+        assertEquals(List.of(), askedBy(incident, SearchType.DRIVER));
     }
 
     @Test
@@ -240,12 +239,12 @@ class DispatchEngineTest extends IncidentTestBase {
     }
 
     @Test
-    void twoVolunteersAcceptTheSameIncidentSimultaneously_exactlyOneSucceeds() throws Exception {
+    void twoVolunteersAcceptInTheSameSearchSimultaneously_exactlyOneSucceeds() throws Exception {
         for (int round = 0; round < 10; round++) {
             volunteer(200 + round, Tier.HELPER, 1);
             Long incident = raise().id();
             Long firstOffer = waitingOffer(incident).getId();
-            // The app never makes two waiting offers for one incident, so add the second one by hand.
+            // The app never makes two waiting offers in one search, so add the second one by hand.
             Volunteer other = volunteer(300 + round, Tier.HELPER, 2);
             Long secondOffer = offers.save(Assignment.builder()
                     .request(incidents.findById(incident).orElseThrow()).volunteer(other)
@@ -287,20 +286,6 @@ class DispatchEngineTest extends IncidentTestBase {
     private static void assertOneWinner(List<String> results, String loserCode) {
         assertEquals(1, Collections.frequency(results, "OK"), results.toString());
         assertEquals(1, Collections.frequency(results, loserCode), results.toString());
-    }
-
-    private static List<String> atTheSameTime(Callable<String> one, Callable<String> two) throws Exception {
-        CyclicBarrier start = new CyclicBarrier(2);
-        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-            List<Future<String>> futures = new ArrayList<>();
-            for (Callable<String> action : List.of(one, two)) {
-                futures.add(threads.submit(() -> {
-                    start.await();
-                    return action.call();
-                }));
-            }
-            return List.of(futures.get(0).get(), futures.get(1).get());
-        }
     }
 
     // ---- Trying again ----

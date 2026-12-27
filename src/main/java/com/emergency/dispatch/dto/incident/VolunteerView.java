@@ -13,11 +13,13 @@ import java.util.List;
  *
  * @param incidentLocation    null until the offer is accepted
  * @param drivingMinutes      estimated drive to the crash, shown with the offer
- * @param routeToMeetingPoint empty unless the current instruction is MEET
+ * @param answers             the answers that count, whoever gave them
+ * @param ownAnswers          this volunteer's own newest answers
+ * @param routeToMeetingPoint empty unless this volunteer has been told to drive
  */
 public record VolunteerView(AssignmentStatus status, Instant expiresAt, Instant serverTime,
                             Tier tier, Language language, Double drivingMinutes,
                             GeoPoint incidentLocation, Instant arrivedAt,
-                            List<AnswerView> answers, boolean victimWorseReported, boolean victimWorseSeen,
+                            List<AnswerView> answers, List<AnswerView> ownAnswers, boolean victimWorseReported, boolean victimWorseSeen,
                             NoticeView notice, List<GeoPoint> routeToMeetingPoint) {
 }

@@ -1,5 +1,6 @@
 // Plain English for the codes shown on the dispatcher pages.
 import type {
+  AckView,
   AnswerValue,
   MeetBlocker,
   NotSuggestedReason,
@@ -28,6 +29,10 @@ export const PARTY_LABEL: Record<PartyRole, string> = {
   VOLUNTEER: 'Volunteer',
   AMBULANCE: 'Ambulance',
 }
+
+/** Two volunteers can be on one incident, so they are named. */
+export const ackLabel = (ack: AckView) =>
+  ack.volunteerName ? `${PARTY_LABEL[ack.party]} ${ack.volunteerName}` : PARTY_LABEL[ack.party]
 
 export const TIER_LABEL: Record<Tier, string> = {
   HELPER: 'Helper',
@@ -63,11 +68,11 @@ export const OFFER_LABEL: Record<AssignmentStatus, string> = {
 export const BLOCKER_LABEL: Record<MeetBlocker, string> = {
   INCIDENT_CLOSED: 'The incident is closed.',
   NO_VOLUNTEER: 'No volunteer has accepted.',
-  NOT_VERIFIED: 'The volunteer is not verified any more.',
-  NOT_TRANSPORTER: 'The volunteer is not a transporter.',
-  VOLUNTEER_NOT_ARRIVED: 'The volunteer has not arrived yet.',
+  NOT_VERIFIED: 'The driver is not verified any more.',
+  NOT_TRANSPORTER: 'Nobody who accepted is a transporter.',
+  VOLUNTEER_NOT_ARRIVED: 'The driver has not arrived yet.',
   TRAPPED: 'The victim is trapped, or may be.',
-  TRAPPED_NOT_ANSWERED: 'Nobody has answered whether the victim is trapped.',
+  TRAPPED_NOT_ANSWERED: 'The driver has not checked, after arriving, whether the victim is trapped.',
   NO_MEETING_POINT: 'No meeting point was found.',
 }
 

@@ -103,6 +103,9 @@ export const hi: Record<MessageKey, string> = {
   // Notices. messageKey from the server is one of these.
   'notice.stay': 'उन्हें अपनी जगह से न हिलाएँ। निर्देश का इंतज़ार करें।',
   'notice.meet': 'घायल को गाड़ी में लेकर मिलने की जगह तक जाएँ।',
+  // UNVERIFIED like the rest. Important for safety: check this one first.
+  'notice.meet.other':
+    'दूसरे वॉलंटियर घायल को गाड़ी से मिलने की जगह तक ले जा रहे हैं। आप गाड़ी नहीं चला रहे हैं।',
   'notice.meet.reporter': 'वॉलंटियर घायल को गाड़ी से ले जाकर एम्बुलेंस से मिलेंगे।',
   'notice.meet.ambulance': 'मिलने की जगह पर जाएँ।',
   'notice.stay.ambulance': 'हादसे की जगह पर जाएँ।',

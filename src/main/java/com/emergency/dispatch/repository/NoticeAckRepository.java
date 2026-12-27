@@ -12,5 +12,5 @@ public interface NoticeAckRepository extends JpaRepository<NoticeAck, Long> {
 
     List<NoticeAck> findByNoticeId(Long noticeId);
 
-    boolean existsByNoticeIdAndParty(Long noticeId, PartyRole party);
+    boolean existsByNoticeIdAndPartyAndOfferId(Long noticeId, PartyRole party, long offerId);
 }

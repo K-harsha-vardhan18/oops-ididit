@@ -1,10 +1,10 @@
 import type { IncidentDetail } from '../../types/incident'
 import { newestAnswer } from '../../utils/answers'
 import {
+  ackLabel,
   ANSWER_LABEL,
   BLOCKER_LABEL,
   formatTime,
-  PARTY_LABEL,
   QUESTION_LABEL,
 } from '../../utils/labels'
 import { Button } from '../ui'
@@ -33,12 +33,12 @@ export function IncidentAlerts({ detail, onWorseSeen }: IncidentAlertsProps) {
       >
         {summary.meetProblemAlert && (
           <Alert title="Meet was sent, but it is not safe to continue without checking">
-            {detail.meetBlockers.map((blocker) => BLOCKER_LABEL[blocker]).join(' ')} The volunteer still
+            {detail.meetBlockers.map((blocker) => BLOCKER_LABEL[blocker]).join(' ')} The driver still
             sees Meet. Call them, and send Stay if needed.
           </Alert>
         )}
         {summary.reporterWorseAlert && (
-          <Alert title="The reporter now gives a worse answer than the volunteer">
+          <Alert title="The reporter now gives a worse answer than the volunteers">
             {reporterWorse
               .map((a) => `${QUESTION_LABEL[a.question]} ${ANSWER_LABEL[a.value]}`)
               .join('. ')}
@@ -52,7 +52,7 @@ export function IncidentAlerts({ detail, onWorseSeen }: IncidentAlertsProps) {
         )}
         {summary.victimWorseAlert && (
           <Alert title="Victim is worse">
-            Reported by the volunteer{victimWorseAt && ` at ${formatTime(victimWorseAt)}`}.
+            Reported by a volunteer{victimWorseAt && ` at ${formatTime(victimWorseAt)}`}.
             <Button className="ml-3" onClick={onWorseSeen}>
               I have seen this
             </Button>
@@ -67,14 +67,14 @@ export function IncidentAlerts({ detail, onWorseSeen }: IncidentAlertsProps) {
         {late && late.length > 0 && (
           <Alert title="Instruction not acknowledged">
             No &quot;Got it&quot; within the time limit from:{' '}
-            {late.map((ack) => PARTY_LABEL[ack.party]).join(', ')}. Call them.
+            {late.map(ackLabel).join(', ')}. Call them.
           </Alert>
         )}
       </div>
       <div className="mb-5 space-y-2">
         {victimWorseAt && !summary.victimWorseAlert && (
           <p className="text-sm text-slate-300">
-            The volunteer reported at {formatTime(victimWorseAt)} that the victim is worse.
+            A volunteer reported at {formatTime(victimWorseAt)} that the victim is worse.
           </p>
         )}
         {detail.spineInjuryAssumed && (

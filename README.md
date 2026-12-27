@@ -26,7 +26,7 @@ After a crash on a rural road, the injured person waits while an ambulance drive
 
 1. The person at the crash calls 108 or 112 as usual. The dispatcher creates an incident and sends them a web link. A person can also start from an "Accident" button on the web page.
 2. The reporter shares the location and answers four questions: do they react, are they breathing, is there heavy bleeding, are they trapped.
-3. The app offers the incident to one verified volunteer at a time, by road travel time. An unanswered offer passes to the next volunteer after 30 seconds.
+3. The app asks two verified volunteers at the same time, by road travel time: whoever can arrive first, and someone who can drive the victim and arrives before the ambulance. It can be the same person. An unanswered offer passes to the next volunteer after 30 seconds.
 4. The app compares three options: **Wait** for the ambulance, **Meet** it on the way, or drive **Direct** to hospital. Direct is only a comparison and is never an instruction.
 5. The dispatcher decides. Everyone is told "Do not move them. Wait for instructions." unless the dispatcher confirms the answers by voice and sends Meet.
 
@@ -203,7 +203,7 @@ All are optional environment variables.
 | `DISPATCHER_PIN` | PIN for the dispatcher console and admin pages. If it is not set, the app makes one and prints it in the terminal |
 | `PUBLIC_BASE_URL` | Address used in simulated messages. The run script sets it to the address it prints |
 | `SERVER_PORT` | Port of the app. Default `8080` |
-| `SPRING_PROFILES_ACTIVE` | `postgres` uses PostgreSQL instead of H2. Create a database called `volunteer_dispatch`, and set `DB_USERNAME` and `DB_PASSWORD`. Not tested since the hackathon work began |
+| `SPRING_PROFILES_ACTIVE` | `postgres` uses PostgreSQL instead of H2. Create a database called `volunteer_dispatch`, and set `DB_USERNAME` and `DB_PASSWORD`. Not tested since the hackathon work began. Start with an empty database: tables from an earlier version do not fit |
 | `VITE_USE_MOCK_API` | Set in `frontend/.env`. `true` makes the pages use made-up data without the server |
 
 ### Tests and builds

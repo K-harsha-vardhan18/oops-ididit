@@ -13,10 +13,11 @@ import java.time.Instant;
  * @param meetProblemAlert    Meet is the current instruction, but a rule no longer allows it
  * @param reporterWorseAlert  the volunteer's answer counts, but the reporter has since given a worse one
  * @param noVolunteerAlert    everyone has been asked at least once and nobody has accepted
+ * @param noDriverFound       someone has accepted, but nobody who can drive, and no driver is being asked
  */
 public record IncidentSummary(Long id, RequestStatus status, IncidentSource source, Instant createdAt,
                               GeoPoint location, VolunteerSearchState volunteer, InstructionType instruction,
                               boolean breathingAlert, boolean victimWorseAlert, boolean unacknowledgedAlert,
                               boolean meetProblemAlert, boolean reporterWorseAlert,
-                              boolean noVolunteerAlert) {
+                              boolean noVolunteerAlert, boolean noDriverFound) {
 }

@@ -6,7 +6,6 @@ import com.emergency.dispatch.dto.incident.RaiseIncidentRequest;
 import com.emergency.dispatch.dto.incident.SeenRequest;
 import com.emergency.dispatch.entity.Assignment;
 import com.emergency.dispatch.entity.HelpRequest;
-import com.emergency.dispatch.entity.enums.AnswerSource;
 import com.emergency.dispatch.entity.enums.IncidentSource;
 import com.emergency.dispatch.entity.enums.InstructionType;
 import com.emergency.dispatch.entity.enums.Language;
@@ -66,12 +65,12 @@ public class IncidentService {
     }
 
     public void answerByReporter(Long incidentId, AnswerRequest answer) {
-        answerService.record(dispatchService.lockOpenIncident(incidentId), AnswerSource.REPORTER, answer);
+        answerService.record(dispatchService.lockOpenIncident(incidentId), null, answer);
     }
 
     public void answerByVolunteer(Long offerId, AnswerRequest answer) {
         Assignment offer = dispatchService.lockAcceptedOffer(offerId);
-        answerService.record(offer.getRequest(), AnswerSource.VOLUNTEER, answer);
+        answerService.record(offer.getRequest(), offer, answer);
     }
 
     /** "Victim is worse". Tapping again raises the alert again. */
@@ -83,12 +82,12 @@ public class IncidentService {
 
     /** Allowed after closing too, because a cancellation must also be acknowledged. */
     public void acknowledge(Long incidentId, PartyRole party, Long noticeId) {
-        noticeService.acknowledge(dispatchService.lockIncident(incidentId), party, noticeId);
+        noticeService.acknowledge(dispatchService.lockIncident(incidentId), party, null, noticeId);
     }
 
     public void acknowledgeByVolunteer(Long offerId, Long noticeId) {
         Assignment offer = dispatchService.lockOfferWithNotices(offerId);
-        noticeService.acknowledge(offer.getRequest(), PartyRole.VOLUNTEER, noticeId);
+        noticeService.acknowledge(offer.getRequest(), PartyRole.VOLUNTEER, offer, noticeId);
     }
 
     public void markSeen(Long incidentId, SeenRequest seen) {
@@ -131,6 +130,7 @@ public class IncidentService {
             throw new BusinessException("Meet is not allowed: " + String.join(", ", reasons),
                     HttpStatus.CONFLICT, ErrorCodes.MEET_BLOCKED);
         }
+        dispatchService.appointDriver(check.driver());
         noticeService.publishMeet(incident, check.comparison().meet().meetingPoint());
     }
 }

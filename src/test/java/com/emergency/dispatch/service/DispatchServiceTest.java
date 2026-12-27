@@ -20,7 +20,6 @@ import com.emergency.dispatch.repository.VolunteerCandidate;
 import com.emergency.dispatch.repository.VolunteerRepository;
 import com.emergency.dispatch.routing.CareTimings;
 import com.emergency.dispatch.routing.MapDataService;
-import com.emergency.dispatch.routing.RoadMap;
 import com.emergency.dispatch.routing.TravelTimeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,9 +79,12 @@ class DispatchServiceTest {
         DispatchProperties properties = new DispatchProperties("test-pin", "http://localhost",
                 Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofMinutes(2), 3, Duration.ofSeconds(30),
                 new DispatchProperties.DemoData(false), new CareTimings(3, 2, 2, 3, 3, 5));
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        VolunteerPicker picker = new VolunteerPicker(volunteerRepository, travelTimeService, mapDataService,
+                properties, clock);
         dispatchService = new DispatchService(hubRepository, assignmentRepository, volunteerRepository,
-                helpRequestRepository, travelTimeService, mapDataService, mock(NoticeService.class), smsService,
-                properties, mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+                helpRequestRepository, picker, travelTimeService, mapDataService, mock(NoticeService.class), smsService,
+                properties, mock(ApplicationEventPublisher.class), clock);
     }
 
     @Test
@@ -122,10 +124,7 @@ class DispatchServiceTest {
         HelpRequest request = request(5L, hub, RequestStatus.CREATED);
 
         when(helpRequestRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(request));
-        when(assignmentRepository.existsByRequestIdAndStatusIn(5L, ACTIVE_ASSIGNMENT_STATUSES))
-                .thenReturn(false);
         when(assignmentRepository.findByRequestId(5L)).thenReturn(List.of());
-        when(mapDataService.roadMap()).thenReturn(new RoadMap(null, null, List.of(), List.of(), List.of(), ""));
         when(volunteerRepository.findCandidates())
                 .thenReturn(List.of(new VolunteerCandidate(10L, 12.98, 77.6, Tier.HELPER)));
         when(volunteerRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(volunteer));
@@ -151,10 +150,7 @@ class DispatchServiceTest {
         HelpRequest request = request(5L, hub, RequestStatus.CREATED);
 
         when(helpRequestRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(request));
-        when(assignmentRepository.existsByRequestIdAndStatusIn(5L, ACTIVE_ASSIGNMENT_STATUSES))
-                .thenReturn(false);
         when(assignmentRepository.findByRequestId(5L)).thenReturn(List.of());
-        when(mapDataService.roadMap()).thenReturn(new RoadMap(null, null, List.of(), List.of(), List.of(), ""));
         when(volunteerRepository.findCandidates()).thenReturn(List.of());
 
         dispatchService.offerToNextVolunteer(5L);
@@ -169,8 +165,10 @@ class DispatchServiceTest {
         HelpRequest request = request(5L, hub, RequestStatus.CREATED);
 
         when(helpRequestRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(request));
-        when(assignmentRepository.existsByRequestIdAndStatusIn(5L, ACTIVE_ASSIGNMENT_STATUSES))
-                .thenReturn(true);
+        when(assignmentRepository.findByRequestId(5L)).thenReturn(List.of(Assignment.builder()
+                .request(request).volunteer(volunteer(10L, hub, Speciality.MEDICAL))
+                .status(AssignmentStatus.ASSIGNED).build()));
+        when(volunteerRepository.findCandidates()).thenReturn(List.of());
 
         dispatchService.offerToNextVolunteer(5L);
 

@@ -18,16 +18,16 @@ The Java records in `dto/incident/` and `routing/`, and the TypeScript types in 
 
 **Volunteer**: added `latitude`, `longitude`, `tier`, `verified`, `language`, and what a person checked by hand (`phoneChecked`, `certificateChecked`, `licenceChecked`, `vehicleChecked`). A volunteer with no position never gets an offer.
 
-**HelpRequest** (incident): `latitude`, `longitude` and `hub` may be empty until a location is shared. Added `reporterToken`, `ambulanceToken`, `source`, `reporterPhone`, `reporterLanguage`, `ambulanceBaseId`, `askingAgainSince`, `noVolunteerSince`, `victimWorseAt`, `victimWorseSeenAt`, `closedAt`, `cancelReason`. New incidents use `requestType` MEDICAL and `urgency` CRITICAL.
+**HelpRequest** (incident): `latitude`, `longitude` and `hub` may be empty until a location is shared. Added `reporterToken`, `ambulanceToken`, `source`, `reporterPhone`, `reporterLanguage`, `ambulanceBaseId`, `nearestRoundSince`, `driverRoundSince`, `noVolunteerSince`, `victimWorseAt`, `victimWorseSeenAt`, `closedAt`, `cancelReason`. New incidents use `requestType` MEDICAL and `urgency` CRITICAL.
 
 | Incident status | Meaning |
 |---|---|
 | `CREATED` | Waiting for a location, or an offer is waiting for an answer |
 | `UNASSIGNED` | Nobody has accepted and no offer is waiting. See "Asking again" in section 3 |
-| `ASSIGNED` | A volunteer accepted |
+| `ASSIGNED` | At least one volunteer accepted, even while the other search continues |
 | `COMPLETED`, `CANCELLED` | Closed. Nothing more can change |
 
-**Assignment** (offer): added `token`, `expiresAt`, `acceptedAt`, `arrivedAt`, `closedAt`, `selfRequested`.
+**Assignment** (offer): added `token`, `expiresAt`, `acceptedAt`, `arrivedAt`, `closedAt`, `selfRequested`, and `forNearest` and `forDriver`: the searches it counts for (section 3).
 
 | Offer status | Meaning |
 |---|---|
@@ -35,7 +35,7 @@ The Java records in `dto/incident/` and `routing/`, and the TypeScript types in 
 | `ACCEPTED` | The volunteer is helping |
 | `REJECTED`, `EXPIRED`, `CANCELLED`, `COMPLETED` | Closed |
 
-**IncidentAnswer**: one row per tap, never changed. **IncidentNotice** and **NoticeAck**: see section 5. **MockSms**: simulated messages.
+**IncidentAnswer**: one row per tap, never changed. A volunteer's answer also stores their offer. **IncidentNotice** and **NoticeAck**: see section 5. Each volunteer has their own `NoticeAck`. **MockSms**: simulated messages.
 
 `HelpRequest`, `Assignment` and `Volunteer` have a `version` column, so two conflicting saves cannot both succeed.
 
@@ -43,48 +43,72 @@ Tokens are 22 characters holding 128 random bits (`Tokens.newToken()`).
 
 ## 3. Dispatch rules (P1)
 
-1. The search starts when the incident has a location.
+Each incident has two searches, which run side by side:
+
+| Search | Who is asked, in order of driving time |
+|---|---|
+| `NEAREST` | Every candidate, of any type. Once a driver has accepted, only people who would arrive sooner than that driver |
+| `DRIVER` | Only transporters who would reach the crash before the ambulance |
+
+1. The searches start when the incident has a location.
 2. Candidates: `verified`, status `AVAILABLE`, has a position, no waiting or accepted offer, and not already asked about this incident. Hub and speciality are ignored.
-3. Order: transporters who can reach the crash before the ambulance, by driving time; then everyone else, by driving time. Volunteer arrival = `volunteerResponseDelay` + drive. Ambulance arrival = `dispatchDelay` + drive.
-4. One waiting offer per incident. `expiresAt` = now + `dispatch.offer-timeout`.
+3. Volunteer arrival = `volunteerResponseDelay` + drive. Ambulance arrival = `dispatchDelay` + drive. Someone without a known road to the crash comes last in `NEAREST` and is never asked by `DRIVER`.
+4. Each search has at most one waiting offer and at most one accepted volunteer. `expiresAt` = now + `dispatch.offer-timeout`.
 5. A job runs every `dispatch.offer-check-interval`, marks late offers `EXPIRED` and offers to the next volunteer. Accepting also compares the time itself, so a late accept fails even if the job has not run.
-6. Accepting locks the incident row first. Exactly one of two simultaneous accepts succeeds; the other gets 409.
-7. If no candidate is left, the incident becomes `UNASSIGNED`.
-8. When a volunteer becomes available (finished, cancelled, or edited or created by an admin), search again for `UNASSIGNED` incidents, oldest first. That volunteer may be asked straight away, even if an earlier offer to them `EXPIRED`. Everyone else follows "Asking again".
-9. If the volunteer cancels, their offer becomes `CANCELLED`, the search restarts, and everyone gets a `notice.volunteerChanged` notice with instruction `STAY`.
+6. Accepting locks the incident row first. Two people can accept at the same moment for different searches. In one search exactly one succeeds; the other gets 409.
+7. If nobody has accepted and neither search has a waiting offer or anyone to ask, the incident becomes `UNASSIGNED`.
+8. When a volunteer becomes available (finished, cancelled, or edited or created by an admin), search again for every incident with an open search: first those where nobody has accepted, then the others, each oldest first. That volunteer may be asked straight away, even if an earlier offer to them `EXPIRED`. Everyone else follows "Asking again".
+9. If a volunteer cancels, their offer becomes `CANCELLED`, only the searches they filled restart, the other volunteer stays, and everyone gets a `notice.volunteerChanged` notice with instruction `STAY`.
 10. The ambulance base is the one with the shortest driving time to the crash. Choosing it never waits for a volunteer.
 11. Use the shared `Clock` bean, never `Instant.now()`, in services.
 
+### Two searches
+
+1. If the same person is next in both searches, they get one offer that counts for both (`forNearest` and `forDriver`). Nobody ever has two offers for one incident at the same time: someone with a waiting offer is not a candidate for the other search.
+2. If someone accepts for `NEAREST`, there is no driver yet, and they would reach the crash before the ambulance as a transporter, they fill both searches. A waiting `DRIVER` offer becomes `CANCELLED`. The same check runs when a volunteer leaves or the location changes, so an accepted transporter is never overlooked.
+3. If a driver accepts first, a waiting `NEAREST` offer to someone who would not arrive sooner becomes `CANCELLED`. An offer from "I can help" stays, because that person may already be there.
+4. "I can help" replaces only a waiting `NEAREST` offer, and does nothing if that search is filled. If the waiting offer counted for both, it stays as a `DRIVER` offer.
+5. If the location changes, a waiting `DRIVER` offer to someone who no longer beats the ambulance becomes `CANCELLED`.
+
+**Locks:** first the incident, then at most one volunteer. Each search runs in its own transaction, so two volunteers are never locked together while asking. If the chosen volunteer was taken meanwhile, the search starts again in a new transaction. One exception: closing an incident frees both of its volunteers at once. That cannot deadlock, because nobody else who holds a volunteer waits for a second one.
+
 ### Asking again
 
-1. When nobody is left to ask, wait `dispatch.retry-after` after the incident's last offer closed. Then a new round starts: everyone whose offer `EXPIRED` gets one more turn, one after the other, in the order of rule 3. Within a round there is no extra wait.
-2. A volunteer who rejected an offer or left the incident is never asked about it again.
-3. One volunteer gets at most `dispatch.max-asks` offers per incident. Offers withdrawn by the app count too. "I can help" still works once after that, because then the volunteer is asking.
-4. If a volunteer leaves, that closes an offer. People who have not had their turn in the current round are asked straight away; the others after the wait in rule 1.
-5. It stops when someone accepts or the incident is closed.
+These rules apply to each search on its own. A turn counts for the person, whichever search asked them.
 
-`noVolunteerAlert` is true from the moment every candidate has been asked at least once and nobody has accepted, also if there was nobody to ask at all. It stays on while people are asked again, and clears when someone accepts. If that volunteer leaves and everyone was asked before, it comes back at once.
+1. When a search has nobody left to ask, wait `dispatch.retry-after` after its last offer closed. Then a new round starts: everyone whose offer `EXPIRED` gets one more turn, one after the other, in the order of that search. Within a round there is no extra wait.
+2. A volunteer who rejected an offer or left the incident is never asked about it again.
+3. One volunteer gets at most `dispatch.max-asks` offers per incident, both searches together. Offers withdrawn by the app count too. "I can help" still works once after that, because then the volunteer is asking.
+4. If a volunteer leaves, that closes an offer. People who have not had their turn in the current round are asked straight away; the others after the wait in rule 1.
+5. A search stops when it is filled or the incident is closed.
+
+`noVolunteerAlert` is true from the moment every candidate has been asked at least once and nobody has accepted, also if there was nobody to ask at all. It stays on while people are asked again, and clears when someone accepts. If the last accepted volunteer leaves and everyone was asked before, it comes back at once.
+
+`noDriverFound` is true if someone has accepted, nobody who accepted is a transporter, and no `DRIVER` offer is waiting. The console shows it as plain text, not as an alert.
 
 ## 4. Answers and safety rules (P1 enforces, P3 shows)
 
 - `worse`: REACTS or BREATHING answered `NO`; BLEEDING or TRAPPED answered `YES`; any `NOT_SURE`.
-- The answer that counts for each question is the volunteer's newest one. If the volunteer has not answered, it is the reporter's newest one.
+- For each question, take each volunteer's newest answer. If they differ, the worse one counts; if they are equally bad, the newest. If no volunteer has answered, it is the reporter's newest one.
+- The answers of a volunteer who has left are ignored only if a current volunteer has answered the same question.
 - `breathingAlert` is true when the breathing answer that counts is worse.
-- `reporterWorseAlert` is true when the volunteer's better answer counts, but the reporter has given a worse one after it. It only tells the dispatcher: it does not change which answer counts.
+- `reporterWorseAlert` is true when a volunteer's better answer counts, but the reporter has given a worse one after it. It only tells the dispatcher: it does not change which answer counts.
 - `spineInjuryAssumed` is always true.
 - "Dispatcher received" is shown only after the console has reported the answer as seen (`POST /seen`), not merely when the server saved it.
 
-`meetBlockers` (any one disables Meet, and the server refuses it):
+**The driver** is the accepted volunteer with `forDriver`. If there is none, it is an accepted transporter who would arrive after the ambulance: Meet is then not suggested, but the dispatcher may still send it. Sending Meet sets `forDriver`, so nobody who accepts later can become the driver instead. `meetDriver` in `IncidentDetail` is the person who would be told to drive.
+
+`meetBlockers` (any one disables Meet, and the server refuses it) look at the driver only. The other volunteer never counts, except that their trapped answer can be the worse one:
 
 | Blocker | When |
 |---|---|
 | `INCIDENT_CLOSED` | The incident is completed or cancelled |
 | `NO_VOLUNTEER` | No accepted offer |
-| `NOT_VERIFIED` | An admin has withdrawn the volunteer's verification since they accepted |
-| `NOT_TRANSPORTER` | The accepted volunteer is not a transporter |
-| `VOLUNTEER_NOT_ARRIVED` | The volunteer has not tapped "I have arrived", or the location was set or changed since |
+| `NOT_VERIFIED` | An admin has withdrawn the driver's verification since they accepted |
+| `NOT_TRANSPORTER` | Nobody who accepted is a transporter |
+| `VOLUNTEER_NOT_ARRIVED` | The driver has not tapped "I have arrived", or the location was set or changed since |
 | `TRAPPED` | The trapped answer that counts is worse |
-| `TRAPPED_NOT_ANSWERED` | Nobody has answered the trapped question, or the answer that counts came from a volunteer before the current one arrived |
+| `TRAPPED_NOT_ANSWERED` | The driver has not answered the trapped question themselves since they arrived |
 | `NO_MEETING_POINT` | The calculation found no meeting point |
 
 If Meet is not *suggested* but not *blocked*, the dispatcher may still send it. The console must show that it is not suggested, and why.
@@ -93,7 +117,7 @@ If Meet is not *suggested* but not *blocked*, the dispatcher may still send it. 
 
 - Creating an incident creates the first notice: `INSTRUCTION`, `STAY`, `notice.stay`.
 - A new notice replaces the old one, and every party must acknowledge again. The newest notice's `instruction` is the current one.
-- A party must acknowledge only if it is on the incident: the reporter and ambulance always, the volunteer after accepting.
+- A party must acknowledge only if it is on the incident: the reporter and ambulance always, each volunteer after accepting. Each volunteer acknowledges separately, and `AckView` holds their name for the console.
 - A volunteer who accepts later must acknowledge the current notice. Their 30 seconds start at `acceptedAt`.
 - `overdue`: not acknowledged within `dispatch.ack-timeout`. The first `STAY` notice is never overdue for the reporter or ambulance, because nobody may have opened the link yet.
 - Acknowledging an older notice returns 409 `NOTICE_OUTDATED`. So does sending Meet with the `noticeId` of an older notice: another dispatcher may have sent something meanwhile.
@@ -110,6 +134,8 @@ If Meet is not *suggested* but not *blocked*, the dispatcher may still send it. 
 A changed location or volunteer always goes back to `STAY`. The app never sends `MEET` by itself. If any blocker appears after `MEET`, for example a worse trapped answer, `meetProblemAlert` is true: the console shows a red alert and the dispatcher decides.
 
 Pages choose the wording for their own party: for `notice.meet` the reporter page shows `notice.meet.reporter` and the ambulance page `notice.meet.ambulance`; for `notice.stay` the ambulance page shows `notice.stay.ambulance`.
+
+Only the driver is told to drive. For the other volunteer, the server replaces `notice.meet` with `notice.meet.other` and leaves out the meeting point and the route.
 
 ## 6. Endpoints
 
@@ -135,7 +161,7 @@ Access: **open** = anyone; **token** = whoever has the link; **PIN** = header `X
 | `POST /reporter/{token}/acks` | `AckRequest` | `ReporterView` |
 | `POST /reporter/{token}/help` | `HelpOfferRequest` | 202, no body |
 
-`/help` ("I can help") always returns 202 and never says whether the number is registered. Someone who measures response times or watches the search could still guess it. It works once per volunteer and incident. If the number belongs to a verified, available volunteer and nobody has accepted yet, any waiting offer is cancelled and that volunteer gets an offer (`selfRequested`) by simulated SMS. Opening that link and accepting proves they hold the phone. Their tier still applies.
+`/help` ("I can help") always returns 202 and never says whether the number is registered. Someone who measures response times or watches the search could still guess it. It works once per volunteer and incident. If the number belongs to a verified, available volunteer and the `NEAREST` search is not filled, its waiting offer is replaced and that volunteer gets an offer (`selfRequested`) by simulated SMS. Opening that link and accepting proves they hold the phone. Their tier still applies.
 
 ### Volunteer (offer token in the path)
 
@@ -151,7 +177,7 @@ Access: **open** = anyone; **token** = whoever has the link; **PIN** = header `X
 | `POST /volunteer/{token}/cancel` | `CancelRequest` | `VolunteerView` |
 | `POST /volunteer/{token}/complete` | – | `VolunteerView` |
 
-Before accepting, the volunteer sees the driving time but not the exact place. After an offer closes, the page shows only its status: no location or answers. The one exception is the notice described in section 5.
+Before accepting, the volunteer sees the driving time but not the exact place. `answers` holds the answers that count, and `ownAnswers` this volunteer's own newest ones. After Meet is sent, `/complete` works only for the driver. After an offer closes, the page shows only its status: no location or answers. The one exception is the notice described in section 5.
 
 ### Ambulance (token in the path)
 
@@ -176,7 +202,9 @@ Before accepting, the volunteer sees the driving time but not the exact place. A
 | `POST /dispatcher/incidents/{id}/complete` | – | `IncidentDetail` |
 | `GET /dispatcher/sms` | – | `SmsView[]`, newest first |
 
-`/options` uses the accepted volunteer. If nobody has accepted, it uses the volunteer with the waiting offer, or none.
+`/options` uses the driver. If there is none, it uses the volunteer with the waiting `DRIVER` offer, then any accepted volunteer, then any waiting offer, or none.
+
+`IncidentDetail` holds the waiting or accepted offer of each search as `nearest` and `driver`. It can be the same offer.
 
 ### Existing endpoints (PIN)
 
@@ -213,7 +241,8 @@ MTA1 <token> <latitude>,<longitude> R=Y B=N H=? T=N
 | 401 | `PIN_REQUIRED` | PIN missing or wrong |
 | 404 | `LINK_NOT_FOUND` | Unknown token |
 | 409 | `OFFER_EXPIRED` | Accepting after `expiresAt` |
-| 409 | `OFFER_TAKEN` | Another volunteer has accepted |
+| 409 | `OFFER_TAKEN` | Another volunteer has accepted for the same search |
+| 409 | `NOT_THE_DRIVER` | Completing after Meet was sent, by the volunteer who is not driving |
 | 409 | `OFFER_CLOSED` | The offer was rejected, cancelled or completed, or the action needs an accepted offer |
 | 409 | `INCIDENT_CLOSED` | The incident is completed or cancelled |
 | 409 | `MEET_BLOCKED` | Any `meetBlockers` value applies |
@@ -310,7 +339,7 @@ As in section 10.4 of `CONTRACT.md`, plus:
 
 - **Main result:** the bold values, medium density and no extra delay. It was chosen in advance and is the one the README leads with, whatever it shows.
 - The same crash points, volunteers and random draws are used for every option, so the comparison is fair.
-- Volunteers are asked in the same order as in section 3.
+- Volunteers are asked one at a time: first transporters who beat the ambulance, then everyone else, each by driving time. The app did the same until it got two searches.
 - **Meet** follows the suggestion rule, else counts as Wait. **Direct** applies when a transporter accepted, else counts as Wait.
 - **"No volunteer could help"** means nobody accepted, or the one who accepted would arrive after the ambulance.
 - **"Meet was no better"** means a transporter arrived before the ambulance, but the rule did not suggest Meet.

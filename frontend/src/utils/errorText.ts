@@ -6,6 +6,7 @@ const BY_CODE: Record<string, MessageKey> = {
   OFFER_EXPIRED: 'offer.expired',
   OFFER_TAKEN: 'offer.taken',
   OFFER_CLOSED: 'offer.cancelled',
+  NOT_THE_DRIVER: 'notice.meet.other',
   INCIDENT_CLOSED: 'incident.closed',
   NOTICE_OUTDATED: 'notice.changed',
 }

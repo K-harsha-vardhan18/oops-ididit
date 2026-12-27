@@ -4,6 +4,7 @@ import com.emergency.dispatch.entity.Assignment;
 import com.emergency.dispatch.entity.Hub;
 import com.emergency.dispatch.entity.Volunteer;
 import com.emergency.dispatch.entity.enums.AssignmentStatus;
+import com.emergency.dispatch.entity.enums.SearchType;
 import com.emergency.dispatch.entity.enums.Speciality;
 import com.emergency.dispatch.entity.enums.Tier;
 import com.emergency.dispatch.entity.enums.VolunteerStatus;
@@ -26,8 +27,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -115,6 +124,50 @@ public abstract class IncidentTestBase {
     /** @return the volunteer who is being asked now */
     protected Long askedVolunteer(Long incidentId) {
         return waitingOffer(incidentId).getVolunteer().getId();
+    }
+
+    /** @return the volunteers one search has asked, in that order */
+    protected List<Long> askedBy(Long incidentId, SearchType search) {
+        return offers.findByRequestId(incidentId).stream()
+                .filter(offer -> offer.isFor(search))
+                .sorted(Comparator.comparing(Assignment::getId))
+                .map(offer -> offer.getVolunteer().getId())
+                .toList();
+    }
+
+    /** @return this volunteer's newest offer for the incident, or null */
+    protected Assignment offerOf(Long incidentId, Volunteer volunteer) {
+        return offers.findByRequestId(incidentId).stream()
+                .filter(offer -> offer.getVolunteer().getId().equals(volunteer.getId()))
+                .max(Comparator.comparing(Assignment::getId)).orElse(null);
+    }
+
+    /** Accepts this volunteer's offer and returns its token. */
+    protected String accept(Long incidentId, Volunteer volunteer) throws Exception {
+        String token = offerOf(incidentId, volunteer).getToken();
+        ok(volunteerPost(token, "accept", null));
+        return token;
+    }
+
+    protected void letOffersRunOut() {
+        clock.advance(Duration.ofSeconds(30));
+        triggers.checkOffers();
+    }
+
+    // ---- Two things at the same moment, with real threads ----
+
+    protected static List<String> atTheSameTime(Callable<String> one, Callable<String> two) throws Exception {
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            List<Future<String>> futures = new ArrayList<>();
+            for (Callable<String> action : List.of(one, two)) {
+                futures.add(threads.submit(() -> {
+                    start.await();
+                    return action.call();
+                }));
+            }
+            return List.of(futures.get(0).get(), futures.get(1).get());
+        }
     }
 
     /** Accepts the waiting offer and returns its token. */

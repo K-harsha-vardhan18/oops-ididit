@@ -52,6 +52,11 @@ public class IncidentAnswer {
     @Column(nullable = false, updatable = false)
     private AnswerSource source;
 
+    /** The volunteer's offer. Empty for the reporter. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "offer_id", updatable = false)
+    private Assignment offer;
+
     /** When the person tapped, by their device clock. For display only. */
     private Instant answeredAt;
 

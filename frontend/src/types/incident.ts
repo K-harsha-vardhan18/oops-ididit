@@ -107,6 +107,8 @@ export interface AnswerView {
   question: QuestionKey
   value: AnswerValue
   source: AnswerSource
+  /** The volunteer's offer. Null for the reporter. */
+  offerId: number | null
   answeredAt: string | null
   receivedAt: string
   worse: boolean
@@ -142,7 +144,10 @@ export interface VolunteerView {
   drivingMinutes: number | null
   incidentLocation: GeoPoint | null
   arrivedAt: string | null
+  /** The answers that count, whoever gave them. */
   answers: AnswerView[]
+  /** This volunteer's own newest answers. */
+  ownAnswers: AnswerView[]
   victimWorseReported: boolean
   victimWorseSeen: boolean
   notice: NoticeView | null
@@ -176,6 +181,8 @@ export interface IncidentSummary {
   reporterWorseAlert: boolean
   /** Everyone has been asked at least once and nobody has accepted. */
   noVolunteerAlert: boolean
+  /** Someone has accepted, but nobody who can drive, and no driver is being asked. */
+  noDriverFound: boolean
 }
 
 export interface OfferView {
@@ -187,6 +194,9 @@ export interface OfferView {
   language: Language
   status: AssignmentStatus
   selfRequested: boolean
+  /** The searches this offer counts for: one or both. */
+  forNearest: boolean
+  forDriver: boolean
   linkPath: string
   offeredAt: string
   expiresAt: string | null
@@ -196,6 +206,9 @@ export interface OfferView {
 
 export interface AckView {
   party: PartyRole
+  /** Only for volunteers: each one acknowledges separately. */
+  offerId: number | null
+  volunteerName: string | null
   acknowledgedAt: string | null
   overdue: boolean
 }
@@ -220,7 +233,11 @@ export interface IncidentDetail {
   answers: AnswerView[]
   currentAnswers: AnswerView[]
   offers: OfferView[]
-  activeOffer: OfferView | null
+  /** The waiting or accepted offer of each search. It can be the same one. */
+  nearest: OfferView | null
+  driver: OfferView | null
+  /** Who would be told to drive if Meet were sent now. */
+  meetDriver: OfferView | null
   notices: DispatcherNoticeView[]
   meetBlockers: MeetBlocker[]
   spineInjuryAssumed: boolean

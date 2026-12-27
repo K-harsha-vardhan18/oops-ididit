@@ -3,7 +3,6 @@ import type { VolunteerAction } from '../../api/links'
 import type { useAnswerSender } from '../../hooks/useAnswerSender'
 import {
   QUESTIONS,
-  type AnswerView,
   type QuestionKey,
   type VolunteerView,
 } from '../../types/incident'
@@ -34,6 +33,8 @@ export function HelpingScreen({ t, token, view, answers, busy, onAction, onCance
   const arrived = view.arrivedAt !== null
   // The meeting point appears only after the dispatcher has sent Meet.
   const meetingPoint = view.notice?.instruction === 'MEET' ? view.notice.meetingPoint : null
+  // The victim is with the other volunteer, so this one cannot hand them over.
+  const otherIsDriving = view.notice?.messageKey === 'notice.meet.other'
   // The map comes first when there is somewhere to go.
   const goSomewhere = meetingPoint !== null || view.notice?.messageKey === 'notice.locationChanged'
   const map = <VolunteerMap t={t} view={view} meetingPoint={meetingPoint} />
@@ -71,7 +72,7 @@ export function HelpingScreen({ t, token, view, answers, busy, onAction, onCance
         </>
       )}
       <Duties t={t} view={view} />
-      {arrived && (
+      {arrived && !otherIsDriving && (
         <ConfirmButton
           t={t}
           label="volunteer.complete"
@@ -130,11 +131,9 @@ function CheckAnswers({
 }: Pick<HelpingScreenProps, 't' | 'token' | 'view' | 'answers'>) {
   const [chosen, setChosen] = useState<QuestionKey | null>(null)
   const section = useRef<HTMLElement>(null)
-  // An earlier volunteer may have answered too. Only what came in after this one arrived is theirs.
+  // The other volunteer may have answered too. What this one said before arriving must be checked again.
   const arrivedAt = Date.parse(view.arrivedAt ?? '')
-  const isOwn = (a: AnswerView) =>
-    a.source === 'VOLUNTEER' && Date.parse(a.receivedAt) >= arrivedAt
-  const ownAnswers = view.answers.filter(isOwn)
+  const ownAnswers = view.ownAnswers.filter((a) => Date.parse(a.receivedAt) >= arrivedAt)
   const ownValue = (question: QuestionKey) =>
     answers.pending[question]?.value ?? newestAnswer(ownAnswers, question, 'VOLUNTEER')?.value
   const earlierValue = (question: QuestionKey) =>

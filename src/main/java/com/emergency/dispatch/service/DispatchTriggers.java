@@ -1,6 +1,6 @@
 package com.emergency.dispatch.service;
 
-import com.emergency.dispatch.entity.enums.RequestStatus;
+import com.emergency.dispatch.entity.enums.SearchType;
 import com.emergency.dispatch.repository.AssignmentRepository;
 import com.emergency.dispatch.repository.HelpRequestRepository;
 import com.emergency.dispatch.service.DispatchService.SearchNeeded;
@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Starts the dispatch engine: after a change has been saved, and repeatedly for offers that ran out.
@@ -25,6 +25,8 @@ import java.util.function.Consumer;
 @Slf4j
 @Component
 public class DispatchTriggers {
+
+    private static final int MAX_TRIES = 10;
 
     private final DispatchService dispatchService;
     private final HelpRequestRepository helpRequestRepository;
@@ -45,32 +47,47 @@ public class DispatchTriggers {
 
     @TransactionalEventListener
     public void onSearchNeeded(SearchNeeded event) {
-        forEach("search", List.of(event.incidentId()), dispatchService::offerToNextVolunteer);
+        search(List.of(event.incidentId()), null);
     }
 
-    /** Incidents nobody accepted get another chance, oldest first. */
+    /** Incidents that still need someone get another chance. */
     @TransactionalEventListener
     public void onVolunteerAvailable(VolunteerAvailable event) {
-        List<Long> waiting = newTransaction.execute(status ->
-                helpRequestRepository.findIdsByStatusOldestFirst(RequestStatus.UNASSIGNED));
-        forEach("search", waiting, id -> dispatchService.offerToNextVolunteer(id, event.volunteerId()));
+        search(newTransaction.execute(status -> helpRequestRepository.findIdsWithOpenSearch()), event.volunteerId());
     }
 
     /**
-     * Expires late offers. Then looks at every open incident that has no offer: someone may be free who was
+     * Expires late offers. Then looks at every open incident that still needs someone: a volunteer may be free who was
      * busy before, or it may be time to ask again those who did not answer. dispatch.max-asks ends this.
      */
     @Scheduled(fixedDelayString = "${dispatch.offer-check-interval:1s}",
             initialDelayString = "${dispatch.offer-check-interval:1s}")
     public void checkOffers() {
-        forEach("expire offer", assignmentRepository.findLateOfferIds(clock.instant()), dispatchService::expire);
-        forEach("search", helpRequestRepository.findIdsWithoutActiveOffer(), dispatchService::offerToNextVolunteer);
+        forEach("expire offer", assignmentRepository.findLateOfferIds(clock.instant()), id -> {
+            dispatchService.expire(id);
+            return true;
+        });
+        search(helpRequestRepository.findIdsWithOpenSearch(), null);
     }
 
-    private void forEach(String what, List<Long> ids, Consumer<Long> action) {
+    /** Runs both searches, each in its own transaction, so that two volunteers are never locked together. */
+    private void search(List<Long> incidentIds, Long newlyFreeVolunteerId) {
+        for (Long id : incidentIds) {
+            for (SearchType type : SearchType.values()) {
+                forEach("search", List.of(id), incidentId -> dispatchService.search(incidentId, type, newlyFreeVolunteerId));
+            }
+        }
+    }
+
+    private void forEach(String what, List<Long> ids, Predicate<Long> action) {
         for (Long id : ids) {
             try {
-                newTransaction.executeWithoutResult(status -> action.accept(id));
+                // False means that someone else was faster. The limit is only a safeguard.
+                for (int tries = 0; tries < MAX_TRIES; tries++) {
+                    if (Boolean.TRUE.equals(newTransaction.execute(status -> action.test(id)))) {
+                        break;
+                    }
+                }
             } catch (RuntimeException ex) {
                 // The next check tries again.
                 log.warn("Could not {} for id {}: {}", what, id, ex.getClass().getSimpleName(), ex);

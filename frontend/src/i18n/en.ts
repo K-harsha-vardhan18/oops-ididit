@@ -96,6 +96,8 @@ export const en = {
   // Notices. messageKey from the server is one of these.
   'notice.stay': 'Do not move them. Wait for instructions.',
   'notice.meet': 'Drive the victim to the meeting point.',
+  'notice.meet.other':
+    'The other volunteer is driving the victim to the meeting point. You are not driving.',
   'notice.meet.reporter': 'The volunteer will drive the victim to meet the ambulance.',
   'notice.meet.ambulance': 'Go to the meeting point.',
   'notice.stay.ambulance': 'Go to the accident.',

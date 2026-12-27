@@ -9,6 +9,7 @@ public final class ErrorCodes {
     public static final String OFFER_EXPIRED = "OFFER_EXPIRED";
     public static final String OFFER_TAKEN = "OFFER_TAKEN";
     public static final String OFFER_CLOSED = "OFFER_CLOSED";
+    public static final String NOT_THE_DRIVER = "NOT_THE_DRIVER";
     public static final String INCIDENT_CLOSED = "INCIDENT_CLOSED";
     public static final String MEET_BLOCKED = "MEET_BLOCKED";
     public static final String NO_LOCATION = "NO_LOCATION";
