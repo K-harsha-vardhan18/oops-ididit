@@ -171,8 +171,8 @@ Test results and known gaps from before the work are in [docs/BASELINE.md](docs/
 **You need:** Java 21 or newer, as a JDK ([adoptium.net](https://adoptium.net)). Tested on Windows with Java 21 and 24. Nothing else has to be installed.
 
 ```
-git clone https://github.com/K-harsha-vardhan18/oops-ididit.git
-cd oops-ididit
+git clone https://github.com/K-harsha-vardhan18/volunteer-dispatch.git
+cd volunteer-dispatch
 ```
 
 **Windows:**
