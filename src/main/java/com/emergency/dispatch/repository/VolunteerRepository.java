@@ -1,14 +1,15 @@
 package com.emergency.dispatch.repository;
 
 import com.emergency.dispatch.entity.Volunteer;
-import com.emergency.dispatch.entity.enums.Speciality;
-import com.emergency.dispatch.entity.enums.VolunteerStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface VolunteerRepository extends JpaRepository<Volunteer, Long> {
@@ -17,15 +18,34 @@ public interface VolunteerRepository extends JpaRepository<Volunteer, Long> {
 
     boolean existsByHubId(Long hubId);
 
+    /** Verified, available, with a position, and with no waiting or accepted offer. */
     @Query("""
-            SELECT v FROM Volunteer v
-            WHERE v.hub.id = :hubId
-              AND v.status = :status
-              AND :speciality MEMBER OF v.specialities
-            ORDER BY v.id ASC
+            SELECT new com.emergency.dispatch.repository.VolunteerCandidate(v.id, v.latitude, v.longitude, v.tier)
+            FROM Volunteer v
+            WHERE v.verified = true
+              AND v.status = com.emergency.dispatch.entity.enums.VolunteerStatus.AVAILABLE
+              AND v.latitude IS NOT NULL
+              AND v.longitude IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT a.id FROM Assignment a
+                  WHERE a.volunteer = v
+                    AND a.status IN (com.emergency.dispatch.entity.enums.AssignmentStatus.ASSIGNED,
+                                     com.emergency.dispatch.entity.enums.AssignmentStatus.ACCEPTED))
+            ORDER BY v.id
             """)
-    List<Volunteer> findEligibleForDispatch(
-            @Param("hubId") Long hubId,
-            @Param("status") VolunteerStatus status,
-            @Param("speciality") Speciality speciality);
+    List<VolunteerCandidate> findCandidates();
+
+    /** Only the id, so the row can be locked and read fresh afterwards. */
+    @Query("""
+            SELECT v.id FROM Volunteer v
+            WHERE v.phoneNumber = :phoneNumber
+              AND v.verified = true
+              AND v.status = com.emergency.dispatch.entity.enums.VolunteerStatus.AVAILABLE
+            ORDER BY v.id
+            """)
+    List<Long> findVerifiedAvailableIdsByPhone(@Param("phoneNumber") String phoneNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Volunteer v WHERE v.id = :id")
+    Optional<Volunteer> findByIdForUpdate(@Param("id") Long id);
 }

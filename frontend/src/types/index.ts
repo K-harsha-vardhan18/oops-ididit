@@ -1,3 +1,5 @@
+import type { Language, Tier } from './incident'
+
 export type Speciality =
   | 'MEDICAL'
   | 'SECURITY'
@@ -11,12 +13,15 @@ export type RequestStatus =
   | 'ASSIGNED'
   | 'COMPLETED'
   | 'UNASSIGNED'
+  | 'CANCELLED'
 
 export type AssignmentStatus =
   | 'ASSIGNED'
   | 'ACCEPTED'
   | 'COMPLETED'
   | 'REJECTED'
+  | 'EXPIRED'
+  | 'CANCELLED'
 
 export type VolunteerStatus = 'AVAILABLE' | 'BUSY' | 'INACTIVE'
 
@@ -41,16 +46,38 @@ export interface Volunteer {
   specialities: Speciality[]
   hubId: number
   hubName: string
+  latitude: number | null
+  longitude: number | null
+  tier: Tier
+  language: Language
+  verified: boolean
+  phoneChecked: boolean
+  certificateChecked: boolean
+  licenceChecked: boolean
+  vehicleChecked: boolean
 }
 
-export interface VolunteerRequest {
+/** Optional fields added for the hackathon. If missing, the server uses defaults. */
+export interface VolunteerExtras {
+  latitude?: number | null
+  longitude?: number | null
+  tier?: Tier
+  language?: Language
+  verified?: boolean
+  phoneChecked?: boolean
+  certificateChecked?: boolean
+  licenceChecked?: boolean
+  vehicleChecked?: boolean
+}
+
+export interface VolunteerRequest extends VolunteerExtras {
   name: string
   phoneNumber: string
   hubId: number
   specialities: Speciality[]
 }
 
-export interface VolunteerUpdateRequest {
+export interface VolunteerUpdateRequest extends VolunteerExtras {
   name: string
   phoneNumber: string
   status: VolunteerStatus
@@ -104,6 +131,8 @@ export interface ApiError {
   error: string
   message: string
   path: string
+  /** Short reason listed in docs/INTERFACES.md, or null. */
+  code?: string | null
   violations?: { field: string; message: string }[]
 }
 

@@ -1,32 +1,63 @@
 spring:
   application:
     name: volunteer-dispatch
+  config:
+    import: classpath:travel-speeds.yml
 
+  # Embedded H2 database, held in memory: nothing to install, and every start is clean.
+  # To use PostgreSQL instead, run with the "postgres" profile (application-postgres.yml).
   datasource:
-    url: jdbc:postgresql://localhost:5432/volunteer_dispatch
-    username: postgres
-    password: "<your-password>"
-    driver-class-name: org.postgresql.Driver
+    url: jdbc:h2:mem:dispatch;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    hikari:
+      # A request uses at most two connections: its own, and one for the search that starts after saving.
+      # Twice the request threads plus some for the repeated job, so they can never wait for each other.
+      maximum-pool-size: 45
 
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
-    properties:
-      hibernate:
-        format_sql: true
+      ddl-auto: create-drop
     open-in-view: false
+
+  # The pages are served by PagesConfig, which knows which addresses are pages and which are files.
+  web:
+    resources:
+      add-mappings: false
 
 server:
   port: 8080
+  tomcat:
+    threads:
+      max: 20
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/manifest+json,image/svg+xml,text/plain
 
-superset:
-  url: http://localhost:8088
-  username: admin
-  password: admin
-  # Embed UUID from Superset → Dashboard → Embed dashboard (not the dashboard permalink id)
-  dashboard-id: ed7790c6-9f76-4b36-9449-978c42aea94f
+dispatch:
+  # Dispatcher console PIN. Leave unset to get a random one, printed in the terminal at startup.
+  pin: ${DISPATCHER_PIN:}
+  # Put in front of links in simulated messages. Set it when testing on a phone through a tunnel.
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  offer-timeout: 30s
+  offer-check-interval: 1s
+  # When everyone has been asked: wait this long, then ask again those who did not answer.
+  retry-after: 2m
+  # One volunteer is asked at most this often about one incident.
+  max-asks: 3
+  ack-timeout: 30s
+  demo-data:
+    enabled: true
+  # ASSUMPTIONS, in minutes. Not measured.
+  timings:
+    dispatch-delay: 3
+    volunteer-response-delay: 2
+    decision-delay: 2
+    loading: 3
+    transfer: 3
+    min-contact-gain: 5
 
 logging:
   level:
-    org.hibernate.SQL: DEBUG
+    # At its normal level Tomcat logs the full address of a malformed request, which may hold a link token.
+    org.apache.coyote.http11.Http11Processor: warn

@@ -1,0 +1,13 @@
+{
+  "about": {"source":"OpenStreetMap, through the Overpass API (https://overpass-api.de)","licence":"Open Database Licence (ODbL) 1.0, https://www.openstreetmap.org/copyright","attribution":"Map data from OpenStreetMap contributors, ODbL","downloaded":"2026-12-24T20:18:21Z","boundingBox":{"south":20.9,"west":84.1,"north":21.25,"east":84.75}},
+  "places": [
+    {"name":"Handapa","kind":"village","latitude":20.950699,"longitude":84.686076},
+    {"name":"Rairakhol","kind":"town","latitude":21.073473,"longitude":84.340734},
+    {"name":"Jujomura","kind":"village","latitude":21.235382,"longitude":84.130983},
+    {"name":"Charamal","kind":"village","latitude":21.112307,"longitude":84.21205},
+    {"name":"Kishorenagar","kind":"village","latitude":20.956891,"longitude":84.471152},
+    {"name":"Daincha","kind":"village","latitude":21.165418,"longitude":84.427122},
+    {"name":"Similipal","kind":"village","latitude":21.196413,"longitude":84.465768},
+    {"name":"Luhapank","kind":"village","latitude":21.07438,"longitude":84.407473}
+  ]
+}

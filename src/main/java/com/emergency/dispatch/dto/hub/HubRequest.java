@@ -1,5 +1,6 @@
 package com.emergency.dispatch.dto.hub;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +19,7 @@ import lombok.Setter;
 public class HubRequest {
 
     @NotBlank
+    @Size(max = 255)
     private String name;
 
     @NotNull

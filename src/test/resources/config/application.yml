@@ -1,0 +1,12 @@
+# Test settings. Spring reads this on top of src/main/resources/application.yml.
+# Each test context gets its own in-memory database and a random port.
+spring:
+  datasource:
+    url: jdbc:h2:mem:test-${random.uuid};DB_CLOSE_DELAY=-1
+server:
+  port: 0
+dispatch:
+  pin: test-pin
+  offer-check-interval: 1h # tests call the expiry check themselves
+  demo-data:
+    enabled: false

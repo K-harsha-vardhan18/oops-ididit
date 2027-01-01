@@ -1,0 +1,11 @@
+{
+  "about": {"source":"OpenStreetMap, through the Overpass API (https://overpass-api.de)","licence":"Open Database Licence (ODbL) 1.0, https://www.openstreetmap.org/copyright","attribution":"Map data from OpenStreetMap contributors, ODbL","downloaded":"2026-12-24T20:18:21Z","boundingBox":{"south":20.9,"west":84.1,"north":21.25,"east":84.75}},
+  "hospitals": [
+    {"id":"osm-node-7206154729","name":"Government Hospital, Jujumara","latitude":21.234816,"longitude":84.128504},
+    {"id":"osm-node-7214137032","name":"Government Hospital, Angapada","latitude":20.932175,"longitude":84.546062},
+    {"id":"osm-node-7223110931","name":"Handapa Goverment Hospital","latitude":20.951665,"longitude":84.686364},
+    {"id":"osm-node-7238414630","name":"Govt Hospital, Rairakhol","latitude":21.071455,"longitude":84.340588},
+    {"id":"osm-node-7712918692","name":"Lakra Didi Hospital","latitude":21.071342,"longitude":84.336818},
+    {"id":"osm-node-7713411920","name":"Government Hospital, Pipalabahal","latitude":20.961564,"longitude":84.470213}
+  ]
+}

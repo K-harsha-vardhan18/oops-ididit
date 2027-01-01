@@ -19,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -42,6 +43,9 @@ class HelpRequestServiceTest {
 
     @Mock
     private AssignmentService assignmentService;
+
+    @Mock
+    private Clock clock;
 
     @InjectMocks
     private HelpRequestService helpRequestService;
@@ -86,6 +90,7 @@ class HelpRequestServiceTest {
 
         assertEquals(5L, response.getId());
         assertEquals("Central", response.getHubName());
+        verify(dispatchService).open(saved);
         verify(dispatchService).offerToNextVolunteer(5L);
     }
 
