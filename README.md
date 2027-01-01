@@ -402,7 +402,7 @@ All 9 scenarios and every assumption are in [results/summary.md](results/summary
 
 ## 7. Demo and pitch links
 
-- **Demo video:** TODO
+- **Demo video:** [demo/meet-the-ambulance-demo.mp4](demo/meet-the-ambulance-demo.mp4) (92 seconds, captions, no sound). It shows one made-up crash in the real app. The place was chosen because Meet is suggested there
 - **Pitch deck:** TODO
 
 ## 8. Team
