@@ -2,7 +2,7 @@
 
 A full-stack emergency volunteer dispatch application. Citizens submit help requests with location and urgency; the system assigns the nearest hub and offers the request to available volunteers. Admins manage hubs and volunteers and view analytics through an embedded Apache Superset dashboard.
 
-**Repository:** https://github.com/K-harsha-vardhan18/oops-ididit.git
+**Repository:** https://github.com/K-harsha-vardhan18/volunteer-dispatch.git
 
 ## Tech stack
 
@@ -24,7 +24,7 @@ A full-stack emergency volunteer dispatch application. Citizens submit help requ
 ## Project structure
 
 ```
-oops-ididit/
+volunteer-dispatch/
 ├── src/main/java/com/emergency/dispatch/
 │   ├── controller/     # REST API (prefixed with /api)
 │   ├── service/        # Business logic (dispatch, requests, hubs, volunteers)
@@ -83,7 +83,7 @@ On first backend startup, Hibernate creates/updates tables automatically (`ddl-a
 From the project root:
 
 ```powershell
-cd "C:\Users\synch\git projects\oops-ididit"
+cd "volunteer-dispatch"
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -121,7 +121,7 @@ The admin dashboard embeds Superset using the `@superset-ui/embedded-sdk` and a 
 If the `superset/` folder is not present, clone Apache Superset alongside the project:
 
 ```powershell
-cd "C:\Users\synch\git projects\oops-ididit"
+cd "volunteer-dispatch"
 git clone https://github.com/apache/superset.git
 ```
 
